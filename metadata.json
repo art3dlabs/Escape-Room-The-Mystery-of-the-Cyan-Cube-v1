@@ -1,0 +1,7 @@
+{
+  "name": "Escape Room: The Mystery of the Cyan Cube v1",
+  "description": "A first-person 3D escape room game where you solve puzzles, collect items, and uncover secrets to escape a mysterious room.",
+  "requestFramePermissions": [
+    "pointerLock"
+  ]
+}

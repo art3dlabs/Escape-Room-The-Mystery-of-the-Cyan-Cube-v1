@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Escape Room 3D - Demo v2.9 (Stable Lock Flow)</title> <!-- v2.9 -->
+
+    <style>
+        /* Estilos CSS (Completos) */
+        body { margin: 0; overflow: hidden; font-family: sans-serif; background-color: #222; color: #fff; cursor: default; }
+        canvas { display: block; }
+        #blocker, #puzzleOverlay2D, #inventoryModal, #gameoverScreen, #puzzleModal { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.85); display: flex; justify-content: center; align-items: center; z-index: 10; text-align: center; backdrop-filter: blur(2px); }
+        #puzzleModal { display: none; z-index: 11; }
+        #puzzleOverlay2D, #inventoryModal, #gameoverScreen { display: none; }
+		
+		        /* ... otros estilos ... */
+
+        #victoryScreen {
+            /* display: none; */ /* Se controla por JS */
+            /* Heredar estilos base de los otros overlays */
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.85);
+            display: none; /* Inicialmente oculto */
+            justify-content: center; align-items: center;
+            z-index: 10; text-align: center; backdrop-filter: blur(2px);
+        }
+
+        /* Aplicar estilo del contenido similar a gameoverScreen o instructions */
+        #victoryScreen > div { /* Selecciona el div directo dentro de victoryScreen */
+            width: 90%; max-width: 600px; padding: 20px;
+            background-color: rgba(40, 40, 45, 0.96);
+            border-radius: 10px; cursor: default; border: 1px solid #555;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+            max-height: 90vh; overflow-y: auto; /* Añadido por si acaso */
+            scrollbar-width: thin; scrollbar-color: #666 #333;
+        }
+        /* Estilos específicos para h1, p dentro del div de victoria */
+        #victoryScreen h1 { margin-top: 0; color: #4CAF50; /* Verde éxito */ border-bottom: 1px solid #555; padding-bottom: 8px; margin-bottom: 12px; font-size: 28px; }
+        #victoryScreen p { font-size: 16px; line-height: 1.6; color: #ccc; margin-bottom: 20px; }
+
+        /* Estilo del span/botón de reinicio */
+        #victoryScreen span#restartButtonVictory { /* Damos ID al span para estilo específico */
+            cursor: pointer; font-weight: bold; transition: color 0.2s;
+            font-size: 20px; display: block; margin-top: 25px; color: #ffdd57; /* Amarillo */
+            text-decoration: none; /* Quitar subrayado si lo tuviera */
+            padding: 10px 15px;
+            border: 1px solid #ffdd57;
+            border-radius: 5px;
+            display: inline-block; /* Para que el borde se ajuste */
+            background-color: rgba(80, 80, 60, 0.5);
+        }
+        #victoryScreen span#restartButtonVictory:hover {
+            color: #fff;
+            background-color: rgba(100, 100, 80, 0.7);
+            border-color: #fff;
+        }
+
+        /* ... resto de estilos ... */
+
+        #instructions, #victoryScreen, #gameoverScreenContent, #puzzleOverlayContent, #puzzleModalContent, #inventoryModalContent { width: 90%; max-width: 600px; padding: 20px; background-color: rgba(40, 40, 45, 0.96); border-radius: 10px; cursor: default; border: 1px solid #555; box-shadow: 0 3px 10px rgba(0,0,0,0.3); max-height: 90vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #666 #333; }
+        #instructions::-webkit-scrollbar, #gameoverScreenContent::-webkit-scrollbar { width: 8px; }
+        #instructions::-webkit-scrollbar-track, #gameoverScreenContent::-webkit-scrollbar-track { background: #333; border-radius: 4px;}
+        #instructions::-webkit-scrollbar-thumb, #gameoverScreenContent::-webkit-scrollbar-thumb { background-color: #666; border-radius: 4px; border: 1px solid #333;}
+
+        #instructions h1, #victoryScreen h1, #gameoverScreenContent h1 { margin-top: 0; color: #eee; border-bottom: 1px solid #555; padding-bottom: 8px; margin-bottom: 12px; font-size: 26px; }
+        #puzzleOverlay2D h3, #puzzleModal h3, #inventoryModal h3 { margin-top: 0; color: #eee; border-bottom: 1px solid #555; padding-bottom: 8px; margin-bottom: 12px; font-size: 18px; }
+        #instructions h2, #gameoverScreenContent h2 { margin-top: 15px; margin-bottom: 8px; color: #ffdd57; font-size: 17px; border-top: 1px solid #444; padding-top: 12px; }
+        #instructions p, #victoryScreen p, #gameoverScreenContent p, #puzzleOverlay2D p, #puzzleModal p, #inventoryModal p { font-size: 14px; line-height: 1.5; color: #ccc; margin-bottom: 10px; }
+
+        #startPrompt, #victoryScreen span { cursor: pointer; font-weight: bold; transition: color 0.2s; font-size: 20px; display: block; margin-top: 20px; color: #ffdd57; }
+        #startPrompt:hover, #victoryScreen span:hover { color: #fff; }
+
+        #gameoverScreenContent button { background-color: #5a6578; color: #fff; border: none; padding: 10px 20px; margin: 8px; cursor: pointer; border-radius: 5px; transition: background-color 0.2s ease; font-size: 15px; min-width: 140px; }
+        #gameoverScreenContent button:hover { background-color: #707f8b; }
+
+        #difficultySelector { margin-top: 10px; margin-bottom: 15px; text-align: center; }
+        #difficultySelector label { margin-right: 8px; font-size: 14px; color: #ccc; }
+        #difficultySelect { padding: 6px 10px; background-color: #555; color: #fff; border: 1px solid #888; border-radius: 4px; font-size: 14px; cursor: pointer; }
+
+        .puzzleCountBlock { margin: 15px 0; font-size: 14px; }
+        .puzzleCountNumber { font-size: 38px; font-weight: bold; color: #ffdd57; display: block; margin: 3px 0; }
+
+        .controlsList { text-align: left; margin: 12px auto 20px auto; max-width: 300px; padding-left: 20px; }
+        .controlsList p { margin-bottom: 4px; font-size: 14px; }
+        .controlsList strong { display: inline-block; width: 95px; color: #eee; font-weight: normal; }
+        .controlsList span { color: #ffdd57; }
+
+        #hud { position: absolute; top: 10px; left: 10px; background-color: rgba(0, 0, 0, 0.7); padding: 10px 15px; border-radius: 5px; display: none; z-index: 1; color: #eee; border: 1px solid #333; }
+        #hud p { margin: 5px 0; font-size: 14px; }
+        #tooltip { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); background-color: rgba(20, 20, 20, 0.85); color: #fff; padding: 10px 18px; border-radius: 5px; font-size: 15px; white-space: nowrap; display: none; z-index: 1; pointer-events: none; border: 1px solid #444; }
+        #puzzleModalContent { max-width: 450px; }
+        #puzzleModalContent input { display: block; margin: 15px auto; padding: 10px; width: 85%; background-color: #555; border: 1px solid #888; color: #fff; border-radius: 4px; }
+        #puzzleModalContent button { background-color: #555; color: #fff; border: 1px solid #888; padding: 10px 20px; margin: 15px 5px 0 5px; cursor: pointer; border-radius: 4px; transition: background-color 0.2s; }
+        #puzzleModalContent button:hover { background-color: #666; }
+        #puzzleModalContent #puzzleMessage { margin-top: 15px; color: #ffdd57; min-height: 20px; font-weight: bold; }
+        #inventoryModalContent { max-width: 350px; }
+        #inventoryItems { list-style: none; padding: 0; margin: 15px 0; max-height: 200px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #666 #333; }
+        #inventoryItems::-webkit-scrollbar { width: 8px; }
+        #inventoryItems::-webkit-scrollbar-track { background: #333; border-radius: 4px;}
+        #inventoryItems::-webkit-scrollbar-thumb { background-color: #666; border-radius: 4px; border: 1px solid #333;}
+        #inventoryItems li { padding: 10px 12px; margin-bottom: 8px; background-color: rgba(70, 70, 80, 0.85); border-radius: 4px; cursor: pointer; text-align: center; font-size: 15px; color: #ddd; transition: background-color 0.2s, transform 0.1s; border: 1px solid #556; }
+        #inventoryItems li:hover { background-color: rgba(90, 90, 100, 0.95); transform: scale(1.02); }
+        #inventoryItems li.selected { background-color: #4a90e2; color: #fff; font-weight: bold; border: 1px solid #7ac0ff; transform: scale(1.02); }
+        #inventoryModalContent button { background-color: #555; color: #fff; border: 1px solid #888; padding: 10px 20px; margin: 15px 5px 0 5px; cursor: pointer; border-radius: 4px; transition: background-color 0.2s; }
+        #inventoryModalContent button:hover { background-color: #666; }
+        #audioControls { display: none !important; }
+        body.playing.interactable-hover { cursor: grab; }
+        body.playing.item-selected { cursor: cell; }
+        body.playing.holding-object { cursor: grabbing; }
+        #settings { display: none; }
+        #pointer { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; border: 1px solid rgba(0, 0, 0, 0.5); background-color: rgba(255, 255, 255, 0.7); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 2; display: none; }
+        #puzzleOverlayContent { background-color: rgba(50, 50, 60, 0.97); }
+        #puzzleOverlayContent button { background-color: #667; }
+        #puzzleOverlayContent button:hover { background-color: #778; }
+    </style>
+    <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.163.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.163.0/examples/jsm/" } }</script>
+</head>
+<body>
+    <!-- UI Elements -->
+    <div id="blocker"> <div id="instructions"> <h1>¡Escapa de la Habitación!</h1> <p>Explora la habitación, resuelve los puzzles y encuentra la salida.</p> <h2>Opciones</h2> <div id="difficultySelector"> <label for="difficultySelect">Dificultad:</label> <select id="difficultySelect" name="difficulty"> <option value="3" selected>Fácil (3 Puzzles)</option> <option value="5">Medio (5 Puzzles)</option> <option value="8">Difícil (8 Puzzles)</option> <option value="10">Experto (10 Puzzles)</option> </select> </div> <div class="puzzleCountBlock"> Encuentra y resuelve <span class="puzzleCountNumber" id="menuPuzzleCountDisplay">3</span> puzzles para completar la demo. </div> <h2>Controles:</h2> <div class="controlsList"> <p><strong>WASD:</strong> <span>Moverse</span></p> <p><strong>ESPACIO:</strong> <span>Saltar</span></p> <p><strong>RATÓN:</strong> <span>Mirar</span></p> <p><strong>E:</strong> <span>Interactuar / Usar Objeto</span></p> <p><strong>I:</strong> <span>Abrir/Cerrar Inventario</span></p> <p><strong>Clic Inv:</strong> <span>Seleccionar Objeto</span></p> <p><strong>Q / Clic Der:</strong> <span>Deseleccionar Objeto</span></p> <p><strong>ESC:</strong> <span>Pausa / Menú</span></p> </div> <span id="startPrompt">Haz Clic para Empezar la Demo</span> </div> </div>
+    <div id="hud"> <p id="objectiveText">Objetivo: Probar Interacciones</p> <p>Puzzles Resueltos (Demo): <span id="puzzlesSolvedText">0 / ?</span></p> </div>
+    <div id="inventoryModal"> <div id="inventoryModalContent"> <h3>Inventario</h3> <p>Selecciona un ítem...</p> <ul id="inventoryItems"></ul> <button id="inventoryCloseButton">Cerrar</button> </div> </div>
+    <div id="audioControls"></div> <div id="tooltip">Interactuar</div>
+    <div id="puzzleModal"> <div id="puzzleModalContent"> <h3 id="puzzleTitle">Título</h3> <p id="puzzleDescription">Descripción</p> <div id="puzzleContent"><input type="text" id="puzzleInput" placeholder="Introduce..."></div> <p id="puzzleMessage"></p> <button id="puzzleSubmitButton">Enviar</button> <button id="puzzleCloseButton">Cerrar</button> </div> </div>
+    <div id="puzzleOverlay2D"> <div id="puzzleOverlayContent"> <h3 id="puzzleOverlayTitle">Puzzle 2D Placeholder</h3> <p id="puzzleOverlayDescription">...</p> <div id="puzzleOverlayArea" style="min-height: 200px; background: #445; padding: 10px; border-radius: 5px;">(Área para puzzle 2D)</div> <button id="puzzleOverlayCloseButton">Cerrar Puzzle</button> </div> </div>
+    
+	<div id="victoryScreen" style="display: none;">
+        <div> <!-- Envolver contenido en un div para aplicar estilo -->
+            <h1>¡HAS ESCAPADO!</h1>
+            <p>¡Enhorabuena! Has resuelto los misterios y abierto la puerta.</p>
+            <span id="restartButtonVictory" style="font-size: 24px; cursor: pointer;" onclick="resetGame()">Haz Clic para Reiniciar</span>
+        </div>
+    </div>
+	
+    <div id="gameoverScreen"> <div id="gameoverScreenContent"> <h1>¡PAUSA!</h1> <div class="puzzleCountBlock"> Has resuelto <span class="puzzleCountNumber" id="pausePuzzlesCount">0 / ?</span> puzzles en esta sesión. </div> <h2>Controles:</h2> <div class="controlsList"> <p><strong>WASD:</strong> <span>Moverse</span></p> <p><strong>ESPACIO:</strong> <span>Saltar</span></p> <p><strong>RATÓN:</strong> <span>Mirar</span></p> <p><strong>E:</strong> <span>Interactuar / Usar Objeto</span></p> <p><strong>I:</strong> <span>Abrir/Cerrar Inventario</span></p> <p><strong>Clic Inv:</strong> <span>Seleccionar Objeto</span></p> <p><strong>Q / Clic Der:</strong> <span>Deseleccionar Objeto</span></p> <p><strong>ESC:</strong> <span>Reanudar / Menú</span></p> </div> <div> <button id="resumeButton">Reanudar Juego</button> <button id="restartButtonPause">Reiniciar Demo</button> </div> </div> </div>
+    <div id="pointer"></div>
+
+    <script type="module">
+        // ========= START OF SCRIPT CONTENT (Demo Version v2.9 - Stable Lock Flow) ==========
+
+        import * as THREE from 'three';
+        import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+        if (window.gameInitialized) {
+            console.warn("Game script already initialized. Preventing re-execution.");
+        } else {
+            window.gameInitialized = true;
+
+            console.log("Module script started (Interaction DEMO v2.9 - Stable Lock Flow)");
+
+            // --- Constants & Variables ---
+            const PLAYER_HEIGHT = 1.8; const PLAYER_RADIUS = 0.4; const GRAVITY = 30.0; const MOVE_SPEED = 8.0; const JUMP_HEIGHT = 8.0; const INTERACTION_DISTANCE = 2.8; const ROOM_SIZE = { width: 12, depth: 12, height: 3 };
+            const HOVER_CHECK_INTERVAL = 120;
+            let puzzlesToSolveCount = 3;
+            const GAME_STATES = { MENU: 'menu', PLAYING: 'playing', PAUSED: 'paused', PUZZLE: 'puzzle', PUZZLE_2D: 'puzzle_2d', INVENTORY: 'inventory', VICTORY: 'victory' };
+            let gameState = GAME_STATES.MENU;
+            let scene, camera, renderer, controls, clock; let lastHoverCheckTime = 0;
+            let playerVelocity = new THREE.Vector3(); let playerDirection = new THREE.Vector3(); let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false; let canJump = true; let onGround = false;
+            const collisionObjects = []; const interactableObjects = [];
+            let raycaster = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 10); let interactionRaycaster = new THREE.Raycaster(); interactionRaycaster.far = INTERACTION_DISTANCE + 0.5;
+            let hoveredObject = null; let puzzlesSolved = 0; const activePuzzles = []; let currentPuzzleRef = null;
+            const inventory = []; let selectedItem = null;
+            let heldObject = null;
+            let animationFrameId = null;
+			
+            // ... (otras variables globales como gameState, scene, camera, etc.) ...
+            let firstBookClicked = null; // Para el puzzle de intercambio de libros
+            const bookColorNames = ['Red', 'Green', 'Blue', 'Purple']; // Nombres/IDs para colores
+            const bookSwapCorrectSequence = [0x006400, 0x8B0000, 0x4B0082, 0x00008B]; // Secuencia correcta (Verde, Rojo, Violeta, Azul) - Usa tus valores HEX
+            let bookPuzzleSolved = false; // Estado del puzzle de libros
+            let airVentPuzzleSolved = false; // <<< NUEVO FLAG >>>
+			
+            // ... (resto de variables) ...			
+
+            // --- Constants & Variables ---
+            // <<< AÑADIR ESTA LÍNEA >>>
+            let prevTime = performance.now(); // Inicializar con el tiempo actual
+            // <<< FIN LÍNEA AÑADIDA >>>
+
+            // --- UI Elements ---
+            const blocker=document.getElementById('blocker'); const instructions=document.getElementById('instructions'); const hud=document.getElementById('hud'); const objectiveText=document.getElementById('objectiveText'); const puzzlesSolvedText=document.getElementById('puzzlesSolvedText'); const tooltip=document.getElementById('tooltip');
+            const puzzleModal=document.getElementById('puzzleModal'); const puzzleTitle=document.getElementById('puzzleTitle'); const puzzleDescription=document.getElementById('puzzleDescription'); const puzzleContent=document.getElementById('puzzleContent'); const puzzleInput=document.getElementById('puzzleInput'); const puzzleMessage=document.getElementById('puzzleMessage'); const puzzleSubmitButton=document.getElementById('puzzleSubmitButton'); const puzzleCloseButton=document.getElementById('puzzleCloseButton');
+            const victoryScreen=document.getElementById('victoryScreen');
+            const gameoverScreen=document.getElementById('gameoverScreen'); const gameoverScreenContent=document.getElementById('gameoverScreenContent'); const pausePuzzlesCount=document.getElementById('pausePuzzlesCount'); const resumeButton=document.getElementById('resumeButton'); const restartButtonPause=document.getElementById('restartButtonPause');
+            const inventoryModal=document.getElementById('inventoryModal'); const inventoryItemsList=document.getElementById('inventoryItems'); const inventoryCloseButton=document.getElementById('inventoryCloseButton');
+            const pointer=document.getElementById('pointer'); const startPrompt=document.getElementById('startPrompt');
+            const puzzleOverlay2D=document.getElementById('puzzleOverlay2D'); const puzzleOverlayCloseButton=document.getElementById('puzzleOverlayCloseButton');
+            const difficultySelect = document.getElementById('difficultySelect');
+            const menuPuzzleCountDisplay = document.getElementById('menuPuzzleCountDisplay');
+            console.log("UI Elements selected");
+
+            // --- Audio Stubs ---
+            const soundStubs = {}; const playSound = (n, l=false) => { return { name: n, loop: l, stop: ()=>stopSound(n), pause: ()=>pauseSound(n) }; }; const stopSound = (n) => {}; const pauseSound = (n) => {}; const setupAudio = () => {};
+
+            // --- Utilities ---
+            function createCheckerTexture(c1, c2, s = 64, r = 4) { const d = new Uint8Array(s * s * 3); const ca = new THREE.Color(c1); const cb = new THREE.Color(c2); const cs = s / (r * 2); for (let y = 0; y < s; y++) { for (let x = 0; x < s; x++) { const i = (y * s + x) * 3; const isA = (Math.floor(x / cs) % 2 === 0) ^ (Math.floor(y / cs) % 2 === 0); const c = isA ? ca : cb; d[i] = c.r * 255; d[i + 1] = c.g * 255; d[i + 2] = c.b * 255; } } const t = new THREE.DataTexture(d, s, s, THREE.RGBFormat); t.needsUpdate = true; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.magFilter = THREE.NearestFilter; return t; }
+            const floorTexture = createCheckerTexture(0x999999, 0x888888); const wallTexture = createCheckerTexture(0xBBBBFF, 0xAAAAEE); const metalTexture = createCheckerTexture(0xC0C0C0, 0xA9A9A9); const woodTexture = createCheckerTexture(0x8B4513, 0xA0522D);
+            const canvasTextureCache = {};
+            function createTextTexture(text, width = 256, height = 128, bgColor = '#333', textColor = '#FFF', font = '20px Arial', padding = 10) { const cacheKey = `text_${text.substring(0, 15)}_${width}x${height}_${bgColor}_${textColor}_${font}`; if (canvasTextureCache[cacheKey]) { return canvasTextureCache[cacheKey]; } const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d'); canvas.width = width; canvas.height = height; ctx.fillStyle = bgColor; ctx.fillRect(0, 0, width, height); ctx.font = font; ctx.fillStyle = textColor; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const lines = text.split('\n'); const lineHeight = parseInt(font, 10) * 1.3; let startY = (height - (lines.length * lineHeight)) / 2 + lineHeight / 2 - (parseInt(font, 10) * 0.2); lines.forEach(line => { let currentLine = ''; const words = line.split(' '); for(let i = 0; i < words.length; i++) { const testLine = currentLine + words[i] + ' '; if (ctx.measureText(testLine).width > width - padding * 2 && i > 0) { ctx.fillText(currentLine.trim(), width / 2, startY); currentLine = words[i] + ' '; startY += lineHeight; } else { currentLine = testLine; } } ctx.fillText(currentLine.trim(), width / 2, startY); startY += lineHeight; }); const texture = new THREE.CanvasTexture(canvas); texture.needsUpdate = true; texture.generateMipmaps = false; texture.minFilter = THREE.LinearFilter; texture.magFilter = THREE.LinearFilter; return texture; }
+
+             
+			 
+			 
+			 
+			 
+
+
+
+            // --- DEMO Puzzle Definitions --- (v17: Material Changes Safe/Chest)
+            const allPuzzles = [
+
+                { id: 'demo_comboLock', name: 'Caja Fuerte', description: 'Introduce el código de 3 dígitos (123)',
+                  setup: (s) => {
+                      const safeGeo = new THREE.BoxGeometry(0.6, 0.6, 0.6);
+                      // <<< SAFE MATERIAL CHANGE HERE >>>
+                      const safeMat = new THREE.MeshStandardMaterial({
+                          color: 0xd3d3d3, // Light Grey
+                          metalness: 0.7,
+                          roughness: 0.4
+                      });
+                      // <<< END SAFE MATERIAL CHANGE >>>
+                      const safeMesh = new THREE.Mesh(safeGeo, safeMat);
+                      safeMesh.name = "demo_comboLock_Safe"; safeMesh.castShadow=true; safeMesh.receiveShadow=true; safeMesh.userData = { puzzleId: 'demo_comboLock', interactable: true, hint: 'Caja fuerte (Necesita código)', solved: false, correctCode: '123' }; const shelfMesh = scene.getObjectByName('safeShelfMesh'); if (shelfMesh) { const shelfPos = shelfMesh.position; const shelfHeight = 0.04; const safeHeight = 0.6; safeMesh.position.set(shelfPos.x, shelfPos.y + shelfHeight / 2 + safeHeight / 2 + 0.01, shelfPos.z); safeMesh.rotation.y = 0; console.log(`Placed safe on ${shelfMesh.name}`); } else { console.warn("Safe shelf 'safeShelfMesh' not found!"); safeMesh.position.set(-3.0, 1.3, -5.5); } s.add(safeMesh); interactableObjects.push(safeMesh); collisionObjects.push(safeMesh);
+                 },
+                  interact: (o) => { if(o.userData.solved){updateTooltip("La caja fuerte ya está abierta."); return;} currentPuzzleRef=activePuzzles.find(p=>p.id==='demo_comboLock'); puzzleTitle.textContent=currentPuzzleRef.name; puzzleDescription.textContent=currentPuzzleRef.description; puzzleInput.value=''; puzzleInput.type='number'; puzzleInput.style.display='block'; puzzleInput.placeholder="###"; puzzleMessage.textContent=''; showPuzzleModal(); },
+                  checkSolution: (inp) => { const d=scene.getObjectByName('demo_comboLock_Safe')?.userData; if(!d||d.solved)return false; if(inp === d.correctCode){ d.solved = true; puzzleMessage.textContent = '¡Correcto! Encontraste una nota.'; playSound('unlock_short'); const sm = scene.getObjectByName('demo_comboLock_Safe'); if(sm){sm.material.color.set(0x88cc88); sm.material.emissive.set(0x003300); sm.userData.hint = 'Caja fuerte abierta (Contiene Nota)';} addItemToInventory('Nota Arrugada'); setTimeout(hidePuzzleModal, 1500); onPuzzleSolved('demo_comboLock'); return true;} else { puzzleMessage.textContent='Código incorrecto.'; playSound('error_short'); puzzleInput.value=''; return false;} },
+                  cleanup: (s)=>{}
+                },
+
+                { id: 'demo_passwordPanel', name: 'Panel de Acceso', description: 'Introduce la contraseña (DEMO)', setup: (s) => { const g=new THREE.PlaneGeometry(1.2, 0.6); const tn=createTextTexture('PANEL BLOQUEADO\nRequiere Contraseña', 256, 128, '#401111', '#FFAAAA'); const ts=createTextTexture('ACCESO CONCEDIDO', 256, 128, '#114011', '#AAFFAA'); const m=new THREE.MeshStandardMaterial({ map: tn, emissive: '#110000', emissiveIntensity: 0.8 }); const p=new THREE.Mesh(g,m); p.position.set(ROOM_SIZE.width/2-0.1, 1.5, -2); p.rotation.y = -Math.PI/2; p.userData={ puzzleId: 'demo_passwordPanel', interactable: true, hint: 'Panel (Contraseña: DEMO)', solved: false, correctCode: 'DEMO', texture_normal: tn, texture_solved: ts }; p.name="demo_passwordPanel_Plane"; s.add(p); interactableObjects.push(p); }, interact: (o) => { if(o.userData.solved){updateTooltip("Panel ya activado."); return;} currentPuzzleRef=activePuzzles.find(p=>p.id==='demo_passwordPanel'); puzzleTitle.textContent=currentPuzzleRef.name; puzzleDescription.textContent=currentPuzzleRef.description; puzzleInput.value=''; puzzleInput.type='text'; puzzleInput.style.display='block'; puzzleInput.placeholder="Contraseña..."; puzzleMessage.textContent=''; showPuzzleModal(); }, checkSolution: (inp) => { const d=scene.getObjectByName('demo_passwordPanel_Plane')?.userData; if(!d||d.solved)return false; if(inp.toUpperCase().trim()===d.correctCode){ d.solved=true; puzzleMessage.textContent='¡Acceso Concedido!'; playSound('success'); const pm=scene.getObjectByName('demo_passwordPanel_Plane'); if(pm&&d.texture_solved){pm.material.map=d.texture_solved; pm.material.emissive.set('#003300'); pm.material.needsUpdate=true;} pm.userData.hint='Panel activado'; setTimeout(hidePuzzleModal, 1200); onPuzzleSolved('demo_passwordPanel'); return true;} else { puzzleMessage.textContent='Contraseña incorrecta.'; playSound('error_short'); puzzleInput.value=''; return false;} }, cleanup: (s)=>{ const pm=s.getObjectByName('demo_passwordPanel_Plane'); if(pm){pm.userData.texture_normal?.dispose(); pm.userData.texture_solved?.dispose();} } },
+
+                { id: 'demo_keyLock', name: 'Cofre de Madera', description: 'Parece necesitar una llave...',
+                  setup: (s) => {
+                      const g=new THREE.BoxGeometry(0.9, 0.5, 0.6);
+                      // <<< CHEST MATERIAL CHANGE HERE >>>
+                      const chestMat = new THREE.MeshStandardMaterial({
+                          color: 0x654321, // Dark Brown
+                          roughness: 0.75,
+                          metalness: 0.05
+                      });
+                      const c = new THREE.Mesh(g, chestMat); // Use new material
+                      // <<< END CHEST MATERIAL CHANGE >>>
+                      c.position.set(1.5, 0.25, 4.8);
+                      c.userData={ puzzleId: 'demo_keyLock', interactable: true, hint: 'Cofre cerrado (Necesita Llave Dorada)', solved: false, requires: 'Llave Dorada' }; c.name="demo_keyLock_Chest"; c.castShadow=true; c.receiveShadow=true; s.add(c); interactableObjects.push(c); collisionObjects.push(c);
+                      console.log("Key Lock Chest positioned near desk (Dark Brown).");
+                  },
+                  interact: (o, iName) => { if(o.userData.solved){ updateTooltip("El cofre ya está abierto."); return; } if(iName === o.userData.requires){ o.userData.solved = true; o.material.color.set(0x808080); /* Opened color maybe greyish? */ o.userData.hint = 'Cofre abierto (Contiene Llave Maestra)'; updateTooltip(`Usaste ${iName}, el cofre se abrió y encontraste una llave grande.`); playSound('unlock_heavy'); removeItemFromInventory(iName); addItemToInventory('Llave Maestra'); deselectItem(); onPuzzleSolved('demo_keyLock'); } else if(inventory.includes(o.userData.requires)){ updateTooltip(`Necesitas seleccionar la ${o.userData.requires} del inventario para usarla aquí.`); playSound('click_soft'); } else { updateTooltip(`El cofre está cerrado. Parece necesitar una ${o.userData.requires}.`); playSound('click_soft'); } }, checkSolution: null, cleanup: (s)=>{}
+                },
+
+                { id: 'demo_colorSequence', name: 'Secuencia de Botones', description: 'Pulsa la secuencia correcta: Rojo, Azul, Verde',
+                  setup: (s) => {
+                      const cs={red:0xff0000, blue:0x0000ff, green:0x00ff00, yellow:0xffff00}; const cIds=Object.keys(cs);
+                      const r=0.12, sp=0.4, y=1.8, z=ROOM_SIZE.depth/2 - 0.1;
+                      const state={correctSequence:['red','blue','green'], currentAttempt:[], buttons:[], solved:false};
+                      const startX = 2.0;
+                      cIds.forEach((id, i)=>{
+                          const g=new THREE.SphereGeometry(r, 16, 8); const m=new THREE.MeshStandardMaterial({ color:cs[id], metalness:0.2, roughness:0.6, emissive:cs[id], emissiveIntensity:0.1 }); const b=new THREE.Mesh(g,m);
+                          b.position.set(startX + i*sp, y, z);
+                          b.userData={ puzzleId:'demo_colorSequence', interactable:true, hint:`Pulsar botón ${id}`, buttonId:id, stateRef:state }; b.name=`demo_colorButton_${id}`; b.castShadow=true; s.add(b); interactableObjects.push(b); state.buttons.push(b);
+                      });
+                      console.log("Color sequence buttons placed on FRONT wall (right side).");
+                  },
+                  interact: (b) => { const state=b.userData.stateRef; if(!state||state.solved){ updateTooltip("Secuencia ya resuelta."); return; } const oi=b.material.emissiveIntensity; b.material.emissiveIntensity=1.0; b.scale.set(0.9,0.9,0.9); playSound('button_press'); setTimeout(()=>{if(!state.solved){b.material.emissiveIntensity=oi; b.scale.set(1,1,1);}}, 150); state.currentAttempt.push(b.userData.buttonId); let ok=true; for(let i=0; i<state.currentAttempt.length; i++){if(state.currentAttempt[i]!==state.correctSequence[i]){ok=false;break;}} if(!ok){ updateTooltip("Secuencia incorrecta. Reiniciando."); playSound('error_short'); state.currentAttempt=[]; } else if(state.currentAttempt.length===state.correctSequence.length){ updateTooltip("¡Secuencia Correcta!"); playSound('success_chime'); state.solved=true; state.buttons.forEach(btn=>{btn.userData.interactable=false; btn.userData.hint='Secuencia resuelta'; btn.material.emissive.setHex(btn.material.color.getHex()); btn.material.emissiveIntensity=0.6;}); onPuzzleSolved('demo_colorSequence'); } else { updateTooltip(`Correcto... (${state.currentAttempt.join(', ')})`); playSound('click_confirm'); } }, checkSolution: null, cleanup: (s)=>{ const fb=s.children.find(o=>o.name?.startsWith('demo_colorButton_')); if(fb&&fb.userData.stateRef){ fb.userData.stateRef.buttons.forEach(btn=>{btn.parent?.remove(btn); btn.geometry?.dispose(); btn.material?.dispose();});} }
+                },
+
+                { id: 'demo_uvMessage', name: 'Mensaje Oculto en Pared', description: 'Parece una mancha extraña... ¿Quizás con luz UV?',
+                  setup: (s) => {
+                      const g=new THREE.PlaneGeometry(1, 1);
+                      const tI=createTextTexture(" ", 256, 256, '#AAAAEE', '#AAAAEE'); // Empty initial texture
+                      const tH=createTextTexture("CÓDIGO:\n456", 256, 256, '#AAAAEE', '#800080', 'bold 48px Consolas'); // Revealed texture
+                      const m=new THREE.MeshStandardMaterial({ map: tI, transparent: true, opacity: 0.8 });
+                      const sf=new THREE.Mesh(g,m);
+                      sf.position.set(-1.5, 1.2, -5.8); // Back Wall
+                      sf.userData={
+                          puzzleId:'demo_uvMessage',
+                          interactable:true,
+                          hint:'Una escritura extraña ilegible...', // Vague initial hint
+                          solved:false,
+                          requires:'Linterna UV',
+                          texture_initial: tI, texture_hidden: tH,
+                          revealTimeoutId:null
+                      };
+                      sf.name="demo_uvMessage_Surface";
+                      s.add(sf); interactableObjects.push(sf);
+                  },
+                  interact: (o, iName) => {
+                      const data = o.userData;
+                      if (iName === data.requires) {
+                          if (data.revealTimeoutId) clearTimeout(data.revealTimeoutId);
+                          o.material.map = data.texture_hidden;
+                          o.material.needsUpdate = true;
+                          updateTooltip("¡Un mensaje secreto aparece! (CÓDIGO: 456)");
+                          playSound('uv_reveal');
+                          if (!data.solved) {
+                              data.solved = true;
+                              onPuzzleSolved('demo_uvMessage');
+                          }
+                          data.hint = "Mensaje revelado (456)";
+                          data.revealTimeoutId = setTimeout(() => {
+                              if (o.material) {
+                                  o.material.map = data.texture_initial;
+                                  o.material.needsUpdate = true;
+                              }
+                              data.revealTimeoutId = null;
+                          }, 5000);
+                          deselectItem();
+                      } else if (inventory.includes(data.requires)) {
+                          updateTooltip(`Necesitas seleccionar la ${data.requires}.`);
+                          playSound('click_soft');
+                      } else {
+                          updateTooltip("Parece que se necesita una luz especial para leer esto.");
+                          playSound('click_soft');
+                      }
+                  },
+                  checkSolution: null,
+                  cleanup: (s) => {
+                      const sf = s.getObjectByName("demo_uvMessage_Surface");
+                      if (sf) {
+                          if (sf.userData.revealTimeoutId) clearTimeout(sf.userData.revealTimeoutId);
+                          sf.userData.texture_initial?.dispose();
+                          sf.userData.texture_hidden?.dispose();
+                      }
+                  }
+                },
+
+                { id: 'demo_simpleButton', name: 'Botón de Pared', description: 'Un simple botón rojo.',
+                  setup: (s) => {
+                      const g=new THREE.CylinderGeometry(0.1, 0.1, 0.08, 16); const m=new THREE.MeshStandardMaterial({ color:0xff0000, metalness:0.3, roughness:0.7 }); const b=new THREE.Mesh(g,m);
+                      b.position.set(ROOM_SIZE.width/2 - 0.05, 1.5, 2.5);
+                      b.rotation.set(0, 0, Math.PI / 2); // Rotate to face outward from wall
+                      b.userData={ puzzleId:'demo_simpleButton', interactable:true, hint:'Pulsar botón rojo', solved:false }; b.name="demo_simpleButton_Mesh"; b.castShadow=true; s.add(b); interactableObjects.push(b);
+                      console.log("Simple button placed on right wall (rotation fixed).");
+                  },
+                  interact: (o) => { if(!o.userData.solved){ o.userData.solved=true; o.material.color.set(0x00ff00); o.material.emissive.set(0x005500); o.material.needsUpdate=true; o.userData.hint='Botón pulsado (verde)'; updateTooltip('¡Clic!'); playSound('button_click'); const moveDir = new THREE.Vector3( 0, -1, 0 ); moveDir.applyQuaternion( o.quaternion ); o.position.addScaledVector( moveDir, 0.03 ); setTimeout(()=>{o.position.addScaledVector( moveDir, -0.03 );}, 150); onPuzzleSolved('demo_simpleButton'); } else { updateTooltip('El botón ya está pulsado.'); playSound('click_soft'); } }, checkSolution: null, cleanup: (s)=>{}
+                },
+
+                { id: 'demo_riddle', name: 'Panel de Acertijo', description: '¿Qué tiene ojos pero no puede ver? (una aguja)', setup: (s) => { const g=new THREE.PlaneGeometry(1.5, 1); const tn=createTextTexture('ACERTIJO:\n\nTengo ojos,\npero no puedo ver.\n\n¿Qué soy?', 512, 341, '#654321', '#FFDEAD', 'italic 28px Georgia'); const ts=createTextTexture("¡RESUELTO!", 512, 341, '#334433', '#AAFFAA', 'bold 48px Georgia'); const m=new THREE.MeshStandardMaterial({ map: tn }); const p=new THREE.Mesh(g,m); p.position.set(2.5, 1.4, -ROOM_SIZE.depth/2+0.1); p.userData={ puzzleId:'demo_riddle', interactable:true, hint:'Leer acertijo (R: aguja)', solved:false, correctCode:'aguja', texture_normal:tn, texture_solved:ts }; p.name="demo_riddle_Panel"; s.add(p); interactableObjects.push(p); }, interact: (o) => { if(o.userData.solved){updateTooltip('Acertijo ya resuelto.'); playSound('click_soft'); return;} currentPuzzleRef=activePuzzles.find(p=>p.id==='demo_riddle'); puzzleTitle.textContent=currentPuzzleRef.name; puzzleDescription.textContent="Tengo ojos, pero no puedo ver. ¿Qué soy?"; puzzleInput.value=''; puzzleInput.type='text'; puzzleInput.style.display='block'; puzzleInput.placeholder="Tu respuesta..."; puzzleMessage.textContent=''; showPuzzleModal(); }, checkSolution: (inp) => { const d=scene.getObjectByName('demo_riddle_Panel')?.userData; if(!d||d.solved)return false; if(inp.toLowerCase().trim()===d.correctCode){ d.solved=true; puzzleMessage.textContent='¡Correcto! La respuesta es "aguja".'; playSound('success'); const pm=scene.getObjectByName('demo_riddle_Panel'); if(pm&&d.texture_solved){pm.material.map=d.texture_solved; pm.material.needsUpdate=true;} pm.userData.hint='Acertijo resuelto'; setTimeout(hidePuzzleModal, 1500); onPuzzleSolved('demo_riddle'); return true;} else { puzzleMessage.textContent='Esa no es la respuesta correcta.'; playSound('error_short'); puzzleInput.value=''; return false;} }, cleanup: (s)=>{ const pm=s.getObjectByName('demo_riddle_Panel'); if(pm){pm.userData.texture_normal?.dispose(); pm.userData.texture_solved?.dispose();} } },
+
+                { id: 'demo_holdableCube', name: 'Cubo Azul', description: 'Puedes recogerlo y moverlo.', setup: (s) => { console.log("Setup demo_holdableCube"); const g=new THREE.BoxGeometry(0.4,0.4,0.4); const m=new THREE.MeshStandardMaterial({ color:0x0077cc, metalness:0.6, roughness:0.4 }); const c=new THREE.Mesh(g,m); c.position.set(-1.5, 0.2, -0.5); c.userData={ puzzleId:'demo_holdableCube', interactable:true, holdable:true, hint:'Recoger Cubo Azul', solved:false }; c.name="demo_holdableCube_Mesh"; c.castShadow=true; c.receiveShadow=true; c.geometry.computeBoundingBox(); s.add(c); interactableObjects.push(c); collisionObjects.push(c); }, interact: (o, iName)=>{ /* Handled by pickupHoldableObject */}, checkSolution: null, cleanup: (s)=>{ const c=s.getObjectByName("demo_holdableCube_Mesh"); if(heldObject===c){console.warn("Cleanup called while holding cube - dropping simulation needed if not full reset.");} } },
+
+                { id: 'demo_2DPuzzleTrigger', name: 'Puzzle de Fotos (Placeholder)', description: 'Activa un puzzle 2D (no implementado).', setup: (s) => { console.log("Setup demo_2DPuzzleTrigger"); const g=new THREE.PlaneGeometry(1.2, 0.8); const tn=createTextTexture('Marco de Fotos\n(Click para Examinar)', 256, 128, '#8B4513', '#FFEFD5'); const ts=createTextTexture('Marco Examinado', 256, 128, '#6B3503', '#DDEFD5'); const m=new THREE.MeshStandardMaterial({ map: tn }); const f=new THREE.Mesh(g,m); f.position.set(-ROOM_SIZE.width/2+0.1, 1.8, 2); f.rotation.y=Math.PI/2; f.userData={ puzzleId:'demo_2DPuzzleTrigger', interactable:true, hint:'Examinar Marco de Fotos', solved:false, texture_normal:tn, texture_solved:ts }; f.name="demo_2DPuzzleTrigger_Plane"; s.add(f); interactableObjects.push(f); }, interact: (o) => { if(o.userData.solved){updateTooltip('Ya examinaste este marco.'); playSound('click_soft'); return;} console.log("Triggering 2D Puzzle Overlay (Placeholder)"); playSound('paper_rustle'); show2DPuzzleOverlay('demo_2DPuzzleTrigger'); if(!o.userData.solved){ o.userData.solved=true; const fm=scene.getObjectByName("demo_2DPuzzleTrigger_Plane"); if(fm&&fm.userData.texture_solved){fm.material.map=fm.userData.texture_solved; fm.material.needsUpdate=true;} o.userData.hint='Marco Examinado'; onPuzzleSolved('demo_2DPuzzleTrigger'); } }, checkSolution: null, cleanup: (s)=>{ const fm=s.getObjectByName('demo_2DPuzzleTrigger_Plane'); if(fm){fm.userData.texture_normal?.dispose(); fm.userData.texture_solved?.dispose();} } },
+
+                {
+                    id: 'escapeDoor', name: 'Puerta de Salida', description: 'Necesitas la llave correcta para escapar.', setup: null, // Setup handled in init()
+                    interact: (door, itemName) => { const data = door.userData; if (data.solved) { updateTooltip("La puerta ya está abierta."); return; } if (itemName === data.requires) { data.solved = true; playSound('unlock_heavy'); updateTooltip(`Usaste la ${itemName}. ¡La puerta se abre! ¡Has escapado!`); door.userData.hint = "Puerta abierta"; checkWinCondition(); removeItemFromInventory(itemName); deselectItem(); } else if (inventory.includes(data.requires)) { updateTooltip(`Selecciona la ${data.requires} para intentar abrir la puerta.`); playSound('click_soft'); } else { updateTooltip(data.hint); playSound('locked_door'); } }
+                 }
+
+            ]; // Cierre de allPuzzles
+			
+			
+
+
+
+            // --- Initialization --- (v17 - Grey Walls)
+            function init() {
+                console.log("init() DEMO v2.9 started (v17 - Grey Walls)");
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x333840);
+                camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+                renderer = new THREE.WebGLRenderer({ antialias: true });
+                renderer.setPixelRatio(window.devicePixelRatio);
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.outputColorSpace = THREE.SRGBColorSpace;
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                document.body.appendChild(renderer.domElement);
+                clock = new THREE.Clock();
+
+                // --- SIMPLE BASE LIGHTING ---
+                console.log("Setting up simple base lighting...");
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.15);
+                scene.add(ambientLight);
+                const hemiLight = new THREE.HemisphereLight( 0xcccccc, 0x444444, 0.25 );
+                scene.add( hemiLight );
+                console.log("Base ambient and hemisphere lights added.");
+                // --- NO OTHER LIGHTS ADDED IN INIT ---
+
+
+                try { controls = new PointerLockControls(camera, document.body); controls.getObject().position.set(0, PLAYER_HEIGHT, ROOM_SIZE.depth / 2 - 2); scene.add(controls.getObject()); }
+                catch (e) { console.error("Error initializing PointerLockControls:", e); }
+
+                // --- Geometría Base Sala ---
+                const floorMat = new THREE.MeshStandardMaterial({ map: floorTexture, roughness: 0.8, metalness: 0.1 }); floorTexture.repeat.set(ROOM_SIZE.width/2, ROOM_SIZE.depth/2); floorTexture.needsUpdate = true; const floorGeo = new THREE.PlaneGeometry(ROOM_SIZE.width, ROOM_SIZE.depth); const floor = new THREE.Mesh(floorGeo, floorMat); floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; floor.name = "floor"; floor.userData.isGround = true; scene.add(floor); collisionObjects.push(floor);
+
+                // <<< WALL MATERIAL CHANGE HERE >>>
+                const wallMat = new THREE.MeshStandardMaterial({
+                    color: 0xaaaaaa, // Solid medium grey color
+                    side: THREE.DoubleSide,
+                    roughness: 0.8, // Less shiny
+                    metalness: 0.0 // Not metallic
+                });
+                // wallTexture.repeat.set(...) and wallTexture.needsUpdate removed as map is gone
+                // <<< END WALL MATERIAL CHANGE >>>
+
+                const wallGeoNS = new THREE.BoxGeometry(ROOM_SIZE.width, ROOM_SIZE.height, 0.1); const wallGeoEW = new THREE.BoxGeometry(ROOM_SIZE.depth, ROOM_SIZE.height, 0.1); const wallBack = new THREE.Mesh(wallGeoNS, wallMat.clone()); wallBack.position.set(0,ROOM_SIZE.height/2,-ROOM_SIZE.depth/2); wallBack.receiveShadow=true; wallBack.name="wallBack"; scene.add(wallBack); collisionObjects.push(wallBack); const wallLeft = new THREE.Mesh(wallGeoEW, wallMat.clone()); wallLeft.position.set(-ROOM_SIZE.width/2,ROOM_SIZE.height/2,0); wallLeft.rotation.y=Math.PI/2; wallLeft.receiveShadow=true; wallLeft.name="wallLeft"; scene.add(wallLeft); collisionObjects.push(wallLeft); const wallRight = new THREE.Mesh(wallGeoEW, wallMat.clone()); wallRight.position.set(ROOM_SIZE.width/2,ROOM_SIZE.height/2,0); wallRight.rotation.y=Math.PI/2; wallRight.receiveShadow=true; wallRight.name="wallRight"; scene.add(wallRight); collisionObjects.push(wallRight); const wallFront = new THREE.Mesh(wallGeoNS, wallMat.clone()); wallFront.position.set(0,ROOM_SIZE.height/2,ROOM_SIZE.depth/2); wallFront.receiveShadow=true; wallFront.name="wallFront"; scene.add(wallFront); collisionObjects.push(wallFront); const ceilingGeo = new THREE.PlaneGeometry(ROOM_SIZE.width, ROOM_SIZE.depth); const ceilingMat = new THREE.MeshStandardMaterial({ color: 0xdddddd, side: THREE.DoubleSide }); const ceiling = new THREE.Mesh(ceilingGeo, ceilingMat); ceiling.position.y = ROOM_SIZE.height; ceiling.rotation.x = Math.PI/2; ceiling.receiveShadow = false;
+                ceiling.name = "ceiling"; scene.add(ceiling); collisionObjects.push(ceiling);
+                console.log("Room geometry created (with grey walls)");
+                // --- END Geometría Base Sala ---
+
+
+                // --- CREAR PUERTA DE SALIDA (No changes needed here) ---
+                console.log("Creating Exit Door in init (v11.1)...");
+                const doorWidth = 1; const doorHeight = 2.1; const doorDepth = 0.1;
+                const doorGeo = new THREE.BoxGeometry(doorWidth, doorHeight, doorDepth);
+                const doorMat = new THREE.MeshStandardMaterial({ color: 0x6F4E37, roughness: 0.7, metalness: 0.1, emissive: 0x1a110a, emissiveIntensity: 0.3 });
+                const exitDoor = new THREE.Mesh(doorGeo, doorMat);
+                exitDoor.position.set(ROOM_SIZE.width / 2 - doorDepth / 2, doorHeight / 2, 0); // Pared Derecha
+                exitDoor.rotation.y = Math.PI / 2; // Rotación correcta
+                exitDoor.castShadow = true; exitDoor.receiveShadow = true;
+                exitDoor.name = "exitDoor"; // Nombre para identificarla
+                exitDoor.userData = {
+                    interactable: true,
+                    // puzzleId: 'escapeDoor', // <<< ASEGÚRATE QUE ESTÁ COMENTADO O ELIMINADO >>>
+                    hint: 'La puerta de salida... Necesita la Llave Maestra.',
+                    solved: false,
+                    requires: 'Llave Maestra'
+                };
+                scene.add(exitDoor);
+                interactableObjects.push(exitDoor);
+                collisionObjects.push(exitDoor);
+                console.log(`Exit Door created at X=${exitDoor.position.x.toFixed(3)}, Rot Y=${exitDoor.rotation.y.toFixed(2)}`);
+                // --- FIN PUERTA DE SALIDA ---
+
+                setupRoomObjects(scene); // Configura el resto
+
+                updateMenuPuzzleCount();
+                setupAudio();
+                setupEventListeners();
+                setGameState(GAME_STATES.MENU);
+                animate();
+                console.log("init() DEMO v2.9 (v17 - Grey Walls) finished successfully.");
+            }
+
+            // setupRoomObjects (v17: Air Vent Relocation)
+            function setupRoomObjects(scene) {
+                console.log("Setting up basic room objects (v17 - Air Vent Relocation)");
+                // --- Materials ---
+                const woodMat=new THREE.MeshStandardMaterial({map:woodTexture,roughness:0.7,metalness:0.1}); const darkWoodMat=new THREE.MeshStandardMaterial({color:0x5c3a21,roughness:0.75,metalness:0.1}); const metalMat=new THREE.MeshStandardMaterial({map:metalTexture,color:0xbbbbbb,roughness:0.4,metalness:0.6}); const shelfMat=new THREE.MeshStandardMaterial({color:0x966F33,roughness:0.6}); const creamColor=0xFFF8DC; const legMat=new THREE.MeshStandardMaterial({color:0x444444,metalness:0.7,roughness:0.4}); const plantPotMat=new THREE.MeshStandardMaterial({color:0x8B4513}); const plantLeavesMat=new THREE.MeshStandardMaterial({color:0x228B22,roughness:0.8});
+                const lampBaseMat=new THREE.MeshStandardMaterial({color:0x505050,metalness:0.8,roughness:0.3});
+                const lampShadeMat=new THREE.MeshStandardMaterial({color:0xFFFFE0,emissive:0xFFFFE0,emissiveIntensity:0.4,transparent:true,opacity:0.9, side: THREE.DoubleSide});
+                const smallTableMat=new THREE.MeshStandardMaterial({color:0xD2B48C,roughness:0.7}); const pictureMat=new THREE.MeshStandardMaterial({color:0xffcc88,roughness:0.8}); const sofaFabricMat=new THREE.MeshStandardMaterial({color:0x708090,roughness:0.9});
+
+                // --- Furniture ---
+                console.log("Creating new desk structure..."); const deskHeight=0.8; const tabletopWidth=1.5; const tabletopHeight=0.05; const tabletopDepth=0.7; const legWidth=0.08; const legDepth=0.6; const legHeight=deskHeight-tabletopHeight; const tabletopGeo=new THREE.BoxGeometry(tabletopWidth,tabletopHeight,tabletopDepth); const tabletopMesh=new THREE.Mesh(tabletopGeo,woodMat); tabletopMesh.position.set(2.5,deskHeight-tabletopHeight/2,3.0); tabletopMesh.castShadow=true; tabletopMesh.receiveShadow=true; tabletopMesh.name="deskTabletop"; const legGeo=new THREE.BoxGeometry(legWidth,legHeight,legDepth); const legLeftMesh=new THREE.Mesh(legGeo,legMat); legLeftMesh.position.set(tabletopMesh.position.x-tabletopWidth/2+legWidth/2+0.05,legHeight/2,tabletopMesh.position.z); legLeftMesh.castShadow=true; legLeftMesh.receiveShadow=true; legLeftMesh.name="deskLegLeft"; const legRightMesh=new THREE.Mesh(legGeo,legMat); legRightMesh.position.set(tabletopMesh.position.x+tabletopWidth/2-legWidth/2-0.05,legHeight/2,tabletopMesh.position.z); legRightMesh.castShadow=true; legRightMesh.receiveShadow=true; legRightMesh.name="deskLegRight"; const newDeskGroup=new THREE.Group(); newDeskGroup.add(tabletopMesh); newDeskGroup.add(legLeftMesh); newDeskGroup.add(legRightMesh); newDeskGroup.name="newDesk"; newDeskGroup.userData={interactable:true,hint:"Un escritorio moderno",isStaticFurniture:true}; scene.add(newDeskGroup); interactableObjects.push(newDeskGroup); collisionObjects.push(tabletopMesh,legLeftMesh,legRightMesh); console.log("New desk created.");
+                console.log("Positioning drawer under new desk..."); const drawerWidth=0.6; const drawerHeight=0.15; const drawerDepth=0.6; const drawerGeo=new THREE.BoxGeometry(drawerWidth,drawerHeight,drawerDepth); const drawer=new THREE.Mesh(drawerGeo,darkWoodMat); drawer.position.set(tabletopMesh.position.x,tabletopMesh.position.y-tabletopHeight/2-drawerHeight/2-0.02,tabletopMesh.position.z-tabletopDepth/2+drawerDepth/2+0.05); drawer.castShadow=true; drawer.receiveShadow=true; drawer.name="deskDrawer"; drawer.userData={interactable:true,hint:"Un cajón (Necesita Llave Pequeña)",requires:"Llave Pequeña",solved:false,interact:(o,itemName)=>{const data=o.userData; if(data.solved){updateTooltip("El cajón ya está abierto."); return;} if(itemName===data.requires){data.solved=true; playSound('unlock_short'); o.position.z+=0.3; data.hint="Cajón abierto (Contiene Destornillador)"; updateTooltip(`Usaste la ${itemName}, el cajón se abre y encuentras algo.`); removeItemFromInventory(itemName); addItemToInventory('Destornillador'); deselectItem(); console.log("Drawer opened forward, screwdriver added.");} else if(inventory.includes(data.requires)){updateTooltip(`Necesitas seleccionar la ${data.requires} para usarla aquí.`); playSound('click_soft');} else {updateTooltip(data.hint); playSound('locked_drawer');}}}; scene.add(drawer); interactableObjects.push(drawer);
+                const chairSeatHeight=0.45; const chairSeatGeo=new THREE.BoxGeometry(0.4,0.05,0.4); const chairSeat=new THREE.Mesh(chairSeatGeo,woodMat); chairSeat.position.set(2.3,chairSeatHeight,3.0-0.4); chairSeat.castShadow=true; chairSeat.receiveShadow=true; chairSeat.name="chairSeat"; const chairBackGeo=new THREE.BoxGeometry(0.4,0.5,0.05); const chairBack=new THREE.Mesh(chairBackGeo,woodMat); chairBack.position.set(2.3,chairSeatHeight+0.25+0.025,3.0-0.6); chairBack.castShadow=true; chairBack.receiveShadow=true; chairBack.name="chairBack"; const chair=new THREE.Group(); chair.add(chairSeat); chair.add(chairBack); chair.position.y=0; chair.name="chair"; chair.userData={interactable:true,hint:"Una silla de madera",solved:false,isStaticFurniture:true}; scene.add(chair); interactableObjects.push(chair); collisionObjects.push(chairSeat);
+                console.log("Creating floating shelves on left wall (for items)..."); const itemShelfWidth=1.0; const itemShelfHeight=0.04; const itemShelfDepth=0.25; const itemShelfGeo=new THREE.BoxGeometry(itemShelfWidth,itemShelfHeight,itemShelfDepth); const itemShelfYPositions=[0.7,1.2,1.7]; const itemShelves=[]; itemShelfYPositions.forEach((yPos,index)=>{const shelf=new THREE.Mesh(itemShelfGeo,shelfMat); shelf.position.set(-ROOM_SIZE.width/2+itemShelfDepth/2+0.01,yPos,0); shelf.rotation.y=Math.PI/2; shelf.name=`itemShelf_${index}`; shelf.castShadow=true; shelf.receiveShadow=true; shelf.userData={interactable:false}; scene.add(shelf); collisionObjects.push(shelf); itemShelves.push(shelf); console.log(`Created ${shelf.name} at Y=${yPos}`);});
+                console.log("Creating bookshelf structure on front wall..."); const bookShelfUnitWidth=1.4; const bookShelfHeight=0.04; const bookShelfDepth=0.25; const bookShelfSupportWidth=0.05; const bookShelfStructureHeight=1.6; const bookShelfYPositions=[0.6,1.1,1.6]; const bookShelfStructure=new THREE.Group(); bookShelfStructure.name="bookShelfStructure"; const bookShelves=[]; const bookShelfGeo=new THREE.BoxGeometry(bookShelfUnitWidth,bookShelfHeight,bookShelfDepth); bookShelfYPositions.forEach((yPos,index)=>{const shelf=new THREE.Mesh(bookShelfGeo,shelfMat); shelf.position.y=yPos; shelf.name=`bookShelf_${index}`; shelf.castShadow=true; shelf.receiveShadow=true; bookShelfStructure.add(shelf); collisionObjects.push(shelf); bookShelves.push(shelf);}); const supportHeight=bookShelfStructureHeight+bookShelfHeight; const supportGeo=new THREE.BoxGeometry(bookShelfSupportWidth,supportHeight,bookShelfDepth*0.8); const supportLeft=new THREE.Mesh(supportGeo,darkWoodMat); supportLeft.position.set(-bookShelfUnitWidth/2+bookShelfSupportWidth/2,supportHeight/2,0); supportLeft.castShadow=true; supportLeft.receiveShadow=true; bookShelfStructure.add(supportLeft); collisionObjects.push(supportLeft); const supportRight=new THREE.Mesh(supportGeo,darkWoodMat); supportRight.position.set(bookShelfUnitWidth/2-bookShelfSupportWidth/2,supportHeight/2,0); supportRight.castShadow=true; supportRight.receiveShadow=true; bookShelfStructure.add(supportRight); collisionObjects.push(supportRight); bookShelfStructure.position.set(-3.0,0,ROOM_SIZE.depth/2-bookShelfDepth/2-0.01); scene.add(bookShelfStructure); console.log("Bookshelf structure created on front wall.");
+                console.log("Placing books on the middle bookshelf..."); const booksForPuzzleShelf=bookShelves[1]; const bookWidth=0.08; const bookHeightBooks=0.3; const bookDepth=0.22; const bookPuzzleGeo=new THREE.BoxGeometry(bookWidth,bookHeightBooks,bookDepth); const bookPuzzleColors=[0x8B0000,0x006400,0x00008B,0x4B0082]; const bookPuzzleMeshes=[]; const bookPuzzleSpacing=bookShelfUnitWidth/(bookPuzzleColors.length+1); for(let i=0; i<bookPuzzleColors.length; i++){const bookColor=bookPuzzleColors[i]; const bookMat=new THREE.MeshStandardMaterial({color:bookColor,roughness:0.8}); const book=new THREE.Mesh(bookPuzzleGeo,bookMat); const shelfYPos=booksForPuzzleShelf.position.y; const bookPosXRel=-bookShelfUnitWidth/2+bookPuzzleSpacing*(i+1); const bookPosYAbs=shelfYPos+bookHeightBooks/2+bookShelfHeight/2+bookShelfStructure.position.y; const bookPosZRel=0; book.position.set(bookPosXRel+bookShelfStructure.position.x,bookPosYAbs,bookPosZRel+bookShelfStructure.position.z); book.name=`bookPuzzle_${i}`; book.castShadow=true; book.userData={interactable:true,hint:`Libro ${i+1}`,bookIndex:i,initialColor:bookColor}; scene.add(book); interactableObjects.push(book); bookPuzzleMeshes.push(book);} console.log(`${bookPuzzleColors.length} books placed for puzzle.`);
+                console.log("Creating enlarged shelf for the safe..."); const safeShelfWidthEnlarged=1.0; const safeShelfHeight=0.04; const safeShelfDepthEnlarged=0.7; const safeShelfGeo=new THREE.BoxGeometry(safeShelfWidthEnlarged,safeShelfHeight,safeShelfDepthEnlarged); const safeShelfY=1.0; const safeShelfX=-3.0; const safeShelf=new THREE.Mesh(safeShelfGeo,shelfMat); safeShelf.position.set(safeShelfX,safeShelfY,-ROOM_SIZE.depth/2+safeShelfDepthEnlarged/2+0.01); safeShelf.name=`safeShelfMesh`; safeShelf.castShadow=true; safeShelf.receiveShadow=true; safeShelf.userData={interactable:false}; scene.add(safeShelf); collisionObjects.push(safeShelf); console.log(`Created enlarged ${safeShelf.name} at X=${safeShelfX}, Y=${safeShelfY}`);
+                console.log("Placing items on left floating shelves..."); const keyRadius=0.09; const keyGeo=new THREE.SphereGeometry(keyRadius,16,8); const keyMat=new THREE.MeshStandardMaterial({color:0xDAA520,emissive:0xDAA520,emissiveIntensity:0.5,metalness:0.3,roughness:0.4}); const smallKeyMesh=new THREE.Mesh(keyGeo,keyMat); const shelfForKey=itemShelves[0]; const keyPosY=shelfForKey.position.y+itemShelfHeight/2+keyRadius+0.01; const keyPosZ=shelfForKey.position.z-itemShelfWidth/4; smallKeyMesh.position.set(shelfForKey.position.x,keyPosY,keyPosZ); smallKeyMesh.rotation.y=Math.PI/2; smallKeyMesh.name="smallKey_StaticPickup"; smallKeyMesh.castShadow=true; smallKeyMesh.userData={interactable:true,itemName:'Llave Pequeña',hint:'Recoger Llave Pequeña [E]'}; scene.add(smallKeyMesh); interactableObjects.push(smallKeyMesh); console.log(`Placed Llave Pequeña at Y=${keyPosY.toFixed(3)} on ${shelfForKey.name}`);
+                const flashlightRadius=0.08; const flashlightHeight=0.25; const flashlightGeo=new THREE.CylinderGeometry(flashlightRadius*0.8,flashlightRadius,flashlightHeight,16); const flashlightMat=new THREE.MeshStandardMaterial({color:0x8A2BE2,metalness:0.6,roughness:0.3,emissive:0x3A0F70,emissiveIntensity:0.4}); const flashlightMesh=new THREE.Mesh(flashlightGeo,flashlightMat); const shelfForFlashlight=itemShelves[1]; const flashPosY=shelfForFlashlight.position.y+itemShelfHeight/2+flashlightHeight/2+0.01; const flashPosZ=shelfForFlashlight.position.z+itemShelfWidth/4; flashlightMesh.position.set(shelfForFlashlight.position.x,flashPosY,flashPosZ); flashlightMesh.rotation.y=Math.PI/2; flashlightMesh.name="flashlight_StaticPickup"; flashlightMesh.castShadow=true; flashlightMesh.userData={interactable:true,itemName:'Linterna UV',hint:'Recoger Linterna UV [E]'}; scene.add(flashlightMesh); interactableObjects.push(flashlightMesh); console.log(`Placed Linterna UV at Y=${flashPosY.toFixed(3)} on ${shelfForFlashlight.name}`);
+                console.log("Creating static Llave Dorada manually on top item shelf"); const goldKeyRadius=0.1; const goldKeyGeo=new THREE.SphereGeometry(goldKeyRadius,16,8); const goldKeyMat=new THREE.MeshStandardMaterial({color:0xFFD700,emissive:0xFFD700,emissiveIntensity:0.6,metalness:0.5,roughness:0.3}); const goldKeyMesh=new THREE.Mesh(goldKeyGeo,goldKeyMat); const shelfForGoldKey=itemShelves[2]; const goldKeyPosY=shelfForGoldKey.position.y+itemShelfHeight/2+goldKeyRadius+0.01; const goldKeyPosZ=shelfForGoldKey.position.z; goldKeyMesh.position.set(shelfForGoldKey.position.x,goldKeyPosY,goldKeyPosZ); goldKeyMesh.rotation.y=Math.PI/2; goldKeyMesh.name="goldKey_StaticPickup"; goldKeyMesh.castShadow=true; goldKeyMesh.userData={interactable:true,itemName:'Llave Dorada',hint:'Recoger Llave Dorada [E]'}; scene.add(goldKeyMesh); interactableObjects.push(goldKeyMesh); console.log(`Placed Llave Dorada at Y=${goldKeyPosY.toFixed(3)} on ${shelfForGoldKey.name}`);
+                console.log("Creating sofa..."); const sofaWidth=1.8; const sofaDepth=0.8; const sofaHeight=0.7; const seatHeight=0.35; const armrestWidth=0.2; const backHeight=sofaHeight-seatHeight; const sofaGroup=new THREE.Group(); sofaGroup.name="sofa"; const seatGeo=new THREE.BoxGeometry(sofaWidth-2*armrestWidth,seatHeight,sofaDepth); const seatMesh=new THREE.Mesh(seatGeo,sofaFabricMat); seatMesh.position.y=seatHeight/2; seatMesh.castShadow=true; seatMesh.receiveShadow=true; sofaGroup.add(seatMesh); collisionObjects.push(seatMesh); const backGeo=new THREE.BoxGeometry(sofaWidth-2*armrestWidth,backHeight,sofaDepth*0.2); const backMesh=new THREE.Mesh(backGeo,sofaFabricMat); backMesh.position.y=seatHeight+backHeight/2; backMesh.position.z=-sofaDepth/2+(sofaDepth*0.2)/2; backMesh.castShadow=true; backMesh.receiveShadow=true; sofaGroup.add(backMesh); collisionObjects.push(backMesh); const armGeo=new THREE.BoxGeometry(armrestWidth,sofaHeight*0.8,sofaDepth); const armLeft=new THREE.Mesh(armGeo,sofaFabricMat); armLeft.position.x=-sofaWidth/2+armrestWidth/2; armLeft.position.y=(sofaHeight*0.8)/2; armLeft.castShadow=true; armLeft.receiveShadow=true; sofaGroup.add(armLeft); collisionObjects.push(armLeft); const armRight=new THREE.Mesh(armGeo,sofaFabricMat); armRight.position.x=sofaWidth/2-armrestWidth/2; armRight.position.y=(sofaHeight*0.8)/2; armRight.castShadow=true; armRight.receiveShadow=true; sofaGroup.add(armRight); collisionObjects.push(armRight); sofaGroup.position.set(0,0,0); sofaGroup.userData={interactable:true,hint:"Un sofá cómodo."}; scene.add(sofaGroup); interactableObjects.push(sofaGroup); console.log("Sofa created.");
+                console.log("Repositioning small table..."); const tableRadius=0.3; const tableHeight=0.5; const tableTopHeight=0.04; const tableLegRadius=0.03; const tableLegHeight=tableHeight-tableTopHeight; const tableTopGeo=new THREE.CylinderGeometry(tableRadius,tableRadius,tableTopHeight,24); const tableTop=new THREE.Mesh(tableTopGeo,smallTableMat); const tableLegGeo=new THREE.CylinderGeometry(tableLegRadius,tableLegRadius,tableLegHeight,12); const tableLeg=new THREE.Mesh(tableLegGeo,smallTableMat); const smallTable=new THREE.Group(); smallTable.add(tableTop); smallTable.add(tableLeg); smallTable.position.set(sofaGroup.position.x,0,sofaGroup.position.z+sofaDepth/2+tableRadius+0.2); // Position relative to sofa
+                const smallTableWorldPos = new THREE.Vector3(); smallTable.getWorldPosition(smallTableWorldPos); // Get final world pos for lamp placement
+                tableTop.position.y=tableHeight-tableTopHeight/2; tableLeg.position.y=tableLegHeight/2; tableTop.castShadow=true; tableTop.receiveShadow=true; tableLeg.castShadow=true; tableLeg.receiveShadow=true; smallTable.name="smallTable"; smallTable.userData={interactable:true,hint:"Una mesita auxiliar."}; scene.add(smallTable); interactableObjects.push(smallTable); collisionObjects.push(tableTop,tableLeg); console.log("Small table repositioned.");
+                const chest=scene.getObjectByName("demo_keyLock_Chest"); if(chest){console.log(`Chest object found (position set in puzzle setup).`);}
+                console.log("Adding other remaining static objects..."); const pictureGeo=new THREE.PlaneGeometry(0.8,0.6); const picture=new THREE.Mesh(pictureGeo,pictureMat); const pictureFrameGeo=new THREE.BoxGeometry(0.8+0.05,0.6+0.05,0.03); const pictureFrame=new THREE.Mesh(pictureFrameGeo,darkWoodMat); picture.position.z=0.016; const pictureGroup=new THREE.Group(); pictureGroup.add(picture); pictureGroup.add(pictureFrame); pictureGroup.position.set(0,1.5,-ROOM_SIZE.depth/2+0.1); pictureGroup.name="pictureOnWall"; pictureGroup.userData={interactable:true,hint:"Un cuadro colgado",solved:false,canBeMoved:true}; scene.add(pictureGroup); interactableObjects.push(pictureGroup);
+                const rugGeo=new THREE.PlaneGeometry(2.5,1.8); const rugMat=new THREE.MeshStandardMaterial({color:0x6B2A3B,roughness:0.9}); const rug=new THREE.Mesh(rugGeo,rugMat); rug.rotation.x=-Math.PI/2; rug.position.set(0,0.01,0); rug.receiveShadow=true; rug.name="rug"; rug.userData={interactable:true,hint:"Una alfombra vieja",solved:false,canBeLifted:true}; scene.add(rug); interactableObjects.push(rug);
+                const clockFaceGeo=new THREE.CircleGeometry(0.2,32); const clockFaceMat=new THREE.MeshStandardMaterial({color:0xfff8dc}); const clockFace=new THREE.Mesh(clockFaceGeo,clockFaceMat); const clockFrameGeo=new THREE.CylinderGeometry(0.22,0.22,0.04,32); const clockFrameMat=new THREE.MeshStandardMaterial({color:0x5c3a21}); const clockFrame=new THREE.Mesh(clockFrameGeo,clockFrameMat); clockFrame.rotation.x=Math.PI/2; clockFace.position.z=0.021; const clockGroup=new THREE.Group(); clockGroup.add(clockFace); clockGroup.add(clockFrame); clockGroup.position.set(4,2.0,-ROOM_SIZE.depth/2+0.1); clockGroup.name="wallClock"; clockGroup.userData={interactable:true,hint:"Un reloj de pared. Marca las 3:00.",solved:false}; scene.add(clockGroup); interactableObjects.push(clockGroup);
+
+
+                // --- Rejilla de Ventilación (Interact en UserData - POSITION CHANGE v17) ---
+                console.log("Creating Air Vent static mesh (v17 - Relocated High)");
+                const ventGeo = new THREE.PlaneGeometry(0.4, 0.3);
+                const ventMat = new THREE.MeshStandardMaterial({ color: creamColor, map: metalTexture, metalness: 0.3, side: THREE.DoubleSide, emissive: creamColor, emissiveIntensity: 0.1 });
+                const airVent = new THREE.Mesh(ventGeo, ventMat);
+
+                // <<< AIR VENT POSITION CHANGE HERE >>>
+                const airVentY = ROOM_SIZE.height - 0.3; // High up, below ceiling
+                const airVentZ = ROOM_SIZE.depth / 2 - 0.1; // On Front wall (positive Z)
+                airVent.position.set(0, airVentY, airVentZ); // Centered X, High Y, Front Z
+                // <<< END AIR VENT POSITION CHANGE >>>
+
+                airVent.rotation.y = 0; // Keep rotation flat
+                airVent.name = "airVent";
+                airVent.userData = { // interact logic unchanged
+                     interactable: true, hint: "Una rejilla de ventilación. Parece atornillada.", requires: "Destornillador", opened: false, revealed: false, solved: false,
+                     initialColor: creamColor, openedColor: 0x555555, revealedColor: 0x33AA33,
+                     interact: (vent, itemName) => { const data = vent.userData; if (data.revealed) { updateTooltip("Ya viste lo que había dentro. (Pista: 789)"); return; } if (data.opened) { if (itemName === 'Linterna UV') { updateTooltip("Alumbras dentro... ¡Hay una pista! (PISTA: 789)"); data.revealed = true; data.solved = true; data.hint = "Rejilla abierta (Pista 789 encontrada)"; playSound('uv_reveal'); addItemToInventory('Pista Rejilla (789)'); vent.material.color.setHex(data.revealedColor || 0x33AA33); vent.material.emissive.setHex(data.revealedColor || 0x33AA33); vent.material.emissiveIntensity = 0.3; vent.material.needsUpdate = true; if (!airVentPuzzleSolved) { airVentPuzzleSolved = true; puzzlesSolved++; updateHUD(); console.log(`Puzzle 'airVent' solved. Total Solved Now: ${puzzlesSolved}`); checkWinCondition(); } deselectItem(); } else if (inventory.includes('Linterna UV')) { updateTooltip("Está muy oscuro ahí dentro. Necesitas seleccionar la Linterna UV."); playSound('click_soft'); } else { updateTooltip("Está muy oscuro ahí dentro."); playSound('click_soft'); } } else { if (itemName === data.requires) { data.opened = true; playSound('unscrew'); vent.rotation.z += Math.PI/16; vent.position.y -= 0.05; data.hint = "Rejilla abierta (Está oscuro dentro)"; updateTooltip(data.hint); vent.material.color.setHex(data.openedColor || 0x555555); vent.material.emissive.setHex(data.openedColor || 0x555555); vent.material.emissiveIntensity = 0.1; vent.material.needsUpdate = true; removeItemFromInventory(itemName); deselectItem(); } else if (inventory.includes(data.requires)) { updateTooltip(`Necesitas seleccionar la ${data.requires} para usarlo aquí.`); playSound('click_soft'); } else { updateTooltip(data.hint); playSound('click_soft'); } } }
+                 };
+                scene.add(airVent); interactableObjects.push(airVent);
+                const worldPosVent = new THREE.Vector3(); airVent.getWorldPosition(worldPosVent);
+                console.log(`Static Air Vent added. Name: ${airVent.name}, Pos: (${worldPosVent.x.toFixed(2)}, ${worldPosVent.y.toFixed(2)}, ${worldPosVent.z.toFixed(2)}), Rotation Y: ${airVent.rotation.y.toFixed(2)}`); // Log new position
+
+
+                 // --- Plant ---
+                 const potHeight=0.3; const potRadius=0.15; const potGeo=new THREE.CylinderGeometry(potRadius*0.8,potRadius,potHeight,12); const plantPot=new THREE.Mesh(potGeo,plantPotMat); plantPot.position.set(ROOM_SIZE.width/2-0.5,potHeight/2,ROOM_SIZE.depth/2-0.5); plantPot.castShadow=true; plantPot.receiveShadow=true; plantPot.name="plantPot"; const leavesGroup=new THREE.Group(); const leafGeo=new THREE.SphereGeometry(0.1,8,6); for(let i=0; i<5; i++){const leaf=new THREE.Mesh(leafGeo,plantLeavesMat); leaf.position.set((Math.random()-0.5)*0.2,potHeight+(Math.random()*0.15),(Math.random()-0.5)*0.2); leaf.castShadow=true; leavesGroup.add(leaf);} leavesGroup.position.copy(plantPot.position); leavesGroup.name="plantLeaves"; const plant=new THREE.Group(); plant.add(plantPot); plant.add(leavesGroup); plant.name="pottedPlant"; plant.userData={interactable:true,hint:"Una planta de interior."}; scene.add(plant); interactableObjects.push(plant); collisionObjects.push(plantPot); console.log("Added Potted Plant.");
+
+                 // --- Lamps (v16 Code - No changes needed here) ---
+                 const lampLightColor = 0xffeedd;
+                 const lampDistance = 6;
+                 const lampDecay = 1.5;
+                 console.log("Creating four floor lamps...");
+                 const floorLampPositions = [ new THREE.Vector3(-ROOM_SIZE.width/2 + 1, 0, -ROOM_SIZE.depth/2 + 1), new THREE.Vector3( ROOM_SIZE.width/2 - 1, 0, -ROOM_SIZE.depth/2 + 1), new THREE.Vector3(-ROOM_SIZE.width/2 + 1, 0,  ROOM_SIZE.depth/2 - 1), new THREE.Vector3( ROOM_SIZE.width/2 - 1, 0,  ROOM_SIZE.depth/2 - 1) ];
+                 const floorLampBaseHeight=0.1; const floorLampBaseRadius=0.2; const floorLampStemHeight=1.3; const floorLampStemRadius=0.03; const floorLampShadeHeight=0.25; const floorLampShadeRadius=0.25;
+                 floorLampPositions.forEach((pos, index) => { const lampBaseGeo=new THREE.CylinderGeometry(floorLampBaseRadius,floorLampBaseRadius,floorLampBaseHeight,20); const lampBase=new THREE.Mesh(lampBaseGeo,lampBaseMat); lampBase.position.set(pos.x, floorLampBaseHeight/2, pos.z); lampBase.castShadow=true; lampBase.receiveShadow=true; const lampStemGeo=new THREE.CylinderGeometry(floorLampStemRadius,floorLampStemRadius,floorLampStemHeight,12); const lampStem=new THREE.Mesh(lampStemGeo,lampBaseMat); lampStem.position.set(pos.x, floorLampBaseHeight + floorLampStemHeight/2, pos.z); lampStem.castShadow=true; lampStem.receiveShadow=true; const lampShadeGeo=new THREE.CylinderGeometry(floorLampShadeRadius*0.8,floorLampShadeRadius,floorLampShadeHeight,20,1,true); const lampShade=new THREE.Mesh(lampShadeGeo,lampShadeMat); const shadeY = floorLampBaseHeight + floorLampStemHeight + floorLampShadeHeight/2 - 0.05; lampShade.position.set(pos.x, shadeY, pos.z); const floorLampGroup = new THREE.Group(); floorLampGroup.add(lampBase); floorLampGroup.add(lampStem); floorLampGroup.add(lampShade); floorLampGroup.name=`floorLamp_${index}`; floorLampGroup.userData={interactable:true, hint:"Una lámpara de pie."}; const lampLight = new THREE.PointLight(lampLightColor, 0.6, lampDistance, lampDecay); lampLight.position.set(pos.x, shadeY - 0.1, pos.z); lampLight.castShadow = false; lampLight.name = `floorLampLight_${index}`; scene.add(lampLight); scene.add(floorLampGroup); interactableObjects.push(floorLampGroup); collisionObjects.push(lampBase, lampStem); });
+                 console.log(`${floorLampPositions.length} floor lamps created.`);
+
+                 console.log("Creating desk lamp...");
+                 const deskLampBaseHeight = 0.04; const deskLampBaseRadius = 0.08; const deskLampArmHeight = 0.3; const deskLampArmRadius = 0.015; const deskLampShadeHeight = 0.08; const deskLampShadeRadius = 0.07; const deskLampGroup = new THREE.Group(); const deskLampBaseGeo = new THREE.CylinderGeometry(deskLampBaseRadius, deskLampBaseRadius * 0.8, deskLampBaseHeight, 16); const deskLampBase = new THREE.Mesh(deskLampBaseGeo, lampBaseMat); deskLampBase.castShadow = true; const deskLampArmGeo = new THREE.CylinderGeometry(deskLampArmRadius, deskLampArmRadius, deskLampArmHeight, 8); const deskLampArm = new THREE.Mesh(deskLampArmGeo, lampBaseMat); deskLampArm.position.y = deskLampBaseHeight + deskLampArmHeight / 2; deskLampArm.castShadow = true; const deskLampShadeGeo = new THREE.ConeGeometry(deskLampShadeRadius, deskLampShadeHeight, 16, 1, true); const deskLampShade = new THREE.Mesh(deskLampShadeGeo, lampShadeMat); const deskLampShadeY = deskLampBaseHeight + deskLampArmHeight + deskLampShadeHeight / 2 - 0.02; deskLampShade.position.y = deskLampShadeY; deskLampShade.rotation.x = Math.PI / 12; deskLampGroup.add(deskLampBase); deskLampGroup.add(deskLampArm); deskLampGroup.add(deskLampShade); deskLampGroup.name = "deskLamp"; deskLampGroup.userData = { interactable: true, hint: "Una lámpara de escritorio." }; const deskPos = new THREE.Vector3(); tabletopMesh.getWorldPosition(deskPos); deskLampGroup.position.set( deskPos.x - tabletopWidth / 2 + deskLampBaseRadius + 0.1, deskPos.y + tabletopHeight / 2, deskPos.z + tabletopDepth / 2 - deskLampBaseRadius - 0.1 ); const deskLampLight = new THREE.PointLight(lampLightColor, 0.9, lampDistance * 0.8, lampDecay); deskLampLight.position.set( deskLampGroup.position.x, deskLampGroup.position.y + deskLampShadeY - 0.05, deskLampGroup.position.z ); deskLampLight.castShadow = true; deskLampLight.shadow.mapSize.width = 512; deskLampLight.shadow.mapSize.height = 512; deskLampLight.shadow.bias = -0.005; deskLampLight.name = "deskLampLight"; scene.add(deskLampLight); scene.add(deskLampGroup); interactableObjects.push(deskLampGroup); collisionObjects.push(deskLampBase, deskLampArm);
+                 console.log("Desk lamp created and placed.");
+
+                 console.log("Creating small table lamp...");
+                 const tableLampBaseHeight = 0.03; const tableLampBaseRadius = 0.07; const tableLampStemHeight = 0.2; const tableLampStemRadius = 0.02; const tableLampShadeHeight = 0.1; const tableLampShadeRadius = 0.1; const tableLampGroup = new THREE.Group(); const tableLampBaseGeo = new THREE.BoxGeometry(tableLampBaseRadius * 1.5, tableLampBaseHeight, tableLampBaseRadius * 1.5); const tableLampBase = new THREE.Mesh(tableLampBaseGeo, smallTableMat); tableLampBase.castShadow = true; const tableLampStemGeo = new THREE.CylinderGeometry(tableLampStemRadius, tableLampStemRadius, tableLampStemHeight, 8); const tableLampStem = new THREE.Mesh(tableLampStemGeo, lampBaseMat); tableLampStem.position.y = tableLampBaseHeight + tableLampStemHeight / 2; tableLampStem.castShadow = true; const tableLampShadeGeo = new THREE.CylinderGeometry(tableLampShadeRadius * 0.7, tableLampShadeRadius, tableLampShadeHeight, 16, 1, true); const tableLampShade = new THREE.Mesh(tableLampShadeGeo, lampShadeMat); const tableLampShadeY = tableLampBaseHeight + tableLampStemHeight + tableLampShadeHeight / 2 - 0.03; tableLampShade.position.y = tableLampShadeY; tableLampGroup.add(tableLampBase); tableLampGroup.add(tableLampStem); tableLampGroup.add(tableLampShade); tableLampGroup.name = "tableLamp"; tableLampGroup.userData = { interactable: true, hint: "Una pequeña lámpara." }; tableLampGroup.position.set( smallTableWorldPos.x, tableHeight, smallTableWorldPos.z ); const tableLampLight = new THREE.PointLight(lampLightColor, 0.8, lampDistance * 0.7, lampDecay); tableLampLight.position.set( tableLampGroup.position.x, tableLampGroup.position.y + tableLampShadeY - 0.05, tableLampGroup.position.z ); tableLampLight.castShadow = true; tableLampLight.shadow.mapSize.width = 512; tableLampLight.shadow.mapSize.height = 512; tableLampLight.shadow.bias = -0.005; tableLampLight.name = "tableLampLight"; scene.add(tableLampLight); scene.add(tableLampGroup); interactableObjects.push(tableLampGroup); collisionObjects.push(tableLampBase, tableLampStem);
+                 console.log("Small table lamp created and placed.");
+
+                console.log("Basic room objects setup complete (v17).");
+             }
+			 
+			 
+
+            // --- Start Game --- (v17: Reset Air Vent Correct Position)
+            function startGame(){
+                console.log("startGame() DEMO v2.9 setup...");
+                puzzlesSolved = 0; inventory.length = 0; selectedItem = null;
+
+                bookPuzzleSolved = false;
+                airVentPuzzleSolved = false;
+                firstBookClicked = null;
+
+                // Resetear estado de la rejilla
+                 const ventMesh = scene.getObjectByName('airVent');
+                 if (ventMesh?.userData) {
+                    ventMesh.userData.opened = false;
+                    ventMesh.userData.revealed = false;
+                    ventMesh.userData.solved = false;
+                    ventMesh.material.color.setHex(ventMesh.userData.initialColor || 0xFFF8DC);
+                    ventMesh.material.emissive.setHex(ventMesh.userData.initialColor || 0xFFF8DC);
+                    ventMesh.material.emissiveIntensity = 0.1;
+                    ventMesh.material.needsUpdate = true;
+
+                    // <<< UPDATE AIR VENT RESET POSITION HERE >>>
+                    const airVentResetY = ROOM_SIZE.height - 0.3;
+                    const airVentResetZ = ROOM_SIZE.depth / 2 - 0.1;
+                    ventMesh.position.set(0, airVentResetY, airVentResetZ); // Use NEW position
+                    // <<< END UPDATE AIR VENT RESET POSITION >>>
+
+                    ventMesh.rotation.set(0, 0, 0); // Ensure rotation is reset
+                 }
+                 // Resetear estado visual/interactivo libros
+                 scene.traverse((obj) => {
+                    if (obj.name?.startsWith('bookPuzzle_')) {
+                        obj.userData.interactable = true;
+                        obj.material.color.setHex(obj.userData.initialColor || 0x888888);
+                        obj.material.emissiveIntensity = 0;
+                        obj.material.needsUpdate = true;
+                    }
+                 });
+
+
+                updatePuzzlesToSolveCountFromSelector();
+                cleanupPuzzles(scene);
+                selectPuzzles();
+                setupPuzzles(scene);
+                updateHUD();
+                if (controls) { controls.getObject().position.set(0, PLAYER_HEIGHT, ROOM_SIZE.depth / 2 - 2); playerVelocity.set(0,0,0); onGround = false; canJump = true; }
+                if(heldObject) { placeHeldObject(true); }
+                deselectItem(false);
+                setGameState(GAME_STATES.PLAYING);
+                console.log("startGame() DEMO v2.9 (v17) finished."); // Update log version
+            }
+			
+			
+
+
+            // --- Game State --- (Restaurado)
+             function setGameState(newState){
+                 if(gameState === newState) return;
+                 const previousState = gameState;
+                 gameState = newState;
+                 console.log(`State changed: ${previousState} -> ${newState}`);
+                 document.body.className = ''; document.body.classList.add(newState);
+                 blocker.style.display = 'none'; instructions.style.display = 'none'; victoryScreen.style.display = 'none'; gameoverScreen.style.display = 'none'; puzzleModal.style.display = 'none'; puzzleOverlay2D.style.display = 'none'; inventoryModal.style.display = 'none'; hud.style.display = 'none'; tooltip.style.display = 'none'; pointer.style.display = 'none';
+                 const shouldBeLocked = (newState === GAME_STATES.PLAYING);
+                 try {
+                     if (!shouldBeLocked && controls?.isLocked) {
+                         console.log(`Controls unlocking because new state is ${newState}`);
+                         controls.unlock();
+                     }
+                 } catch(e) { console.error("Controls lock/unlock error:",e); }
+                 switch(newState){
+                     case GAME_STATES.MENU: blocker.style.display = 'flex'; instructions.style.display = 'block'; updateMenuPuzzleCount(); break;
+                     case GAME_STATES.PLAYING: hud.style.display = 'block'; pointer.style.display = 'block'; updateHUD(); break;
+                     case GAME_STATES.PAUSED: gameoverScreen.style.display = 'flex'; if(pausePuzzlesCount) pausePuzzlesCount.textContent = `${puzzlesSolved} / ${puzzlesToSolveCount}`; break;
+                     case GAME_STATES.PUZZLE: puzzleModal.style.display = 'flex'; hud.style.display = 'block'; if(puzzleInput && puzzleInput.style.display !== 'none') puzzleInput.focus(); break;
+                     case GAME_STATES.PUZZLE_2D: puzzleOverlay2D.style.display = 'flex'; break;
+                     case GAME_STATES.INVENTORY: inventoryModal.style.display = 'flex'; updateInventoryUI(); break;
+                     case GAME_STATES.VICTORY: blocker.style.display = 'flex'; victoryScreen.style.display = 'block'; break;
+                 }
+                 if(newState !== GAME_STATES.PLAYING){ document.body.classList.remove('interactable-hover', 'item-selected', 'holding-object'); hoveredObject = null; updateTooltip(''); if (heldObject) { placeHeldObject(true); } }
+                 else { document.body.classList.toggle('holding-object', !!heldObject); document.body.classList.toggle('item-selected', !!selectedItem); }
+                 console.log(`Finished setting state: ${newState}. Pointer locked: ${controls?.isLocked}`);
+             }
+			 
+            // --- Puzzle System --- (v14: onPuzzleSolved MUY simplificado)
+            function onPuzzleSolved(puzzleId){
+                 console.log(`Attempting to mark random puzzle solved: ${puzzleId}`);
+                 const pInActive = activePuzzles.find(p => p.id === puzzleId);
+
+                 if (pInActive && !pInActive.isMarkedSolved) {
+                     pInActive.isMarkedSolved = true; // Marcar en la lista activa
+                     const puzzleName = pInActive.name || puzzleId;
+                     puzzlesSolved++; // Incrementar contador global
+                     updateHUD();
+                     console.log(`Random puzzle solved: ${puzzleName}. Total Solved Now: ${puzzlesSolved}`);
+                     checkWinCondition();
+                 } else {
+                     // Puede ser un puzzle estático (ya contado) o uno no encontrado/activo
+                     console.warn(`Puzzle ${puzzleId} not newly marked via activePuzzles (might be static or already solved).`);
+                 }
+            }
+			
+			
+			
+
+            // --- Event Listeners --- (v13.3: Clic izquierdo corregido)
+            function setupEventListeners(){
+                console.log("setupEventListeners() DEMO v2.9 (v13.3)");
+                if(!controls){ console.error("Controls not initialized."); return; }
+                let ignoreNextUnlockFlag = false;
+
+                controls.addEventListener('lock', () => {
+                     console.log("Pointer locked.");
+                     prevTime = performance.now(); // Actualizar tiempo al bloquear
+                     if (gameState === GAME_STATES.MENU) { startGame(); }
+                     else if ([GAME_STATES.PAUSED, GAME_STATES.PUZZLE, GAME_STATES.PUZZLE_2D, GAME_STATES.INVENTORY].includes(gameState)) { setGameState(GAME_STATES.PLAYING); }
+                });
+                controls.addEventListener('unlock', () => {
+                     console.log("Pointer unlocked.");
+                     if (ignoreNextUnlockFlag) { ignoreNextUnlockFlag = false; console.log("Unlock event ignored (likely intentional)."); return; }
+                     if (gameState === GAME_STATES.PLAYING) { console.log(`Unexpected unlock detected while PLAYING, setting state to PAUSED.`); setGameState(GAME_STATES.PAUSED); }
+                     else { console.log(`Unlock detected while in state ${gameState}. (Handled elsewhere or expected).`); }
+                });
+                blocker.addEventListener('click', (e) => {
+                     console.log(`--- Blocker Click --- Target:`, e.target);
+                     const targetIsStartPrompt = e.target.id === 'startPrompt';
+                     const targetIsVictoryReset = e.target.closest('#victoryScreen span#restartButtonVictory');
+                     if (gameState === GAME_STATES.MENU) { if (targetIsStartPrompt) { console.log("StartPrompt clicked: Attempting lock..."); if (!controls.isLocked) controls.lock(); } else { console.log("Blocker/Instructions click ignored in MENU (not StartPrompt)."); } }
+                     else if (gameState === GAME_STATES.PAUSED) { if (e.target === blocker || e.target.id === 'resumeButton') { console.log("Resume attempt from PAUSED..."); if (!controls.isLocked) controls.lock(); } } // Permitir clic en fondo o botón
+                     else if (gameState === GAME_STATES.VICTORY) { if (targetIsVictoryReset) { resetGame(); } }
+                });
+
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') { console.log(`Escape key pressed in state: ${gameState}`); if (gameState === GAME_STATES.PLAYING) { setGameState(GAME_STATES.PAUSED); } else if (gameState === GAME_STATES.PUZZLE) { ignoreNextUnlockFlag = true; hidePuzzleModal(true); } else if (gameState === GAME_STATES.PUZZLE_2D) { ignoreNextUnlockFlag = true; hide2DPuzzleOverlay(true); } else if (gameState === GAME_STATES.INVENTORY) { ignoreNextUnlockFlag = true; hideInventoryModal(); } else if (gameState === GAME_STATES.PAUSED) { console.log("Escape in PAUSED: attempting lock to resume..."); if (controls && !controls.isLocked) { controls.lock(); } } return; }
+                    if (e.key.toLowerCase() === 'i') { if (gameState === GAME_STATES.PLAYING) { showInventoryModal(); } else if (gameState === GAME_STATES.INVENTORY) { ignoreNextUnlockFlag = true; hideInventoryModal(); } return; } // Quitar toggle desde PAUSA
+                    if (gameState === GAME_STATES.PLAYING) { handlePlayKeysDown(e); }
+                });
+                document.addEventListener('keyup', handlePlayKeysUp);
+                function handlePlayKeysDown(e){ switch(e.key.toLowerCase()){ case 'w': case 'arrowup': moveForward=true; break; case 's': case 'arrowdown': moveBackward=true; break; case 'a': case 'arrowleft': moveLeft=true; break; case 'd': case 'arrowright': moveRight=true; break; case ' ': if(canJump&&onGround){playerVelocity.y=JUMP_HEIGHT; canJump=false; onGround=false; playSound('jump');} break; case 'e': handleInteraction(); break; case 'g': dropSelectedItem(); break; case 'q': deselectItem(); break; } }
+                function handlePlayKeysUp(e){ switch(e.key.toLowerCase()){ case 'w': case 'arrowup': moveForward=false; break; case 's': case 'arrowdown': moveBackward=false; break; case 'a': case 'arrowleft': moveLeft=false; break; case 'd': case 'arrowright': moveRight=false; break; case ' ': canJump=true; break; } }
+
+                // <<< LISTENER CLIC IZQUIERDO CORREGIDO >>>
+                // Adjuntar a window para mayor fiabilidad, usar 'mousedown' o 'click'
+                window.addEventListener('click', (event) => {
+                    // Ignorar clics si no estamos jugando o si el puntero no está bloqueado
+                    if (gameState !== GAME_STATES.PLAYING || !controls.isLocked) return;
+                    // Ignorar clics que no sean el izquierdo (botón 0)
+                    if (event.button !== 0) return;
+                    // Ignorar clics si el target es un botón de la UI (evita doble acción)
+                    if (event.target instanceof HTMLButtonElement || event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement) return;
+
+                    // Debounce MUY simple: si el tiempo desde el último lock es muy corto, ignorar
+                    // Esto es propenso a errores si el usuario hace clic muy rápido después de reanudar.
+                    // Una mejor solución podría usar un flag temporal. Por ahora, mantenemos el debounce.
+                    const timeSinceLock = performance.now() - prevTime;
+                    if (timeSinceLock > 300) { // Aumentar ligeramente el tiempo de debounce
+                        console.log("Left mouse button interaction triggered (window click).");
+                        handleInteraction(); // Llamar a la misma función que 'E'
+                    } else {
+                        console.log(`Ignoring click interaction likely triggered by start/resume action (time: ${timeSinceLock.toFixed(0)}ms).`);
+                    }
+                }, false);
+                // <<< FIN CORRECCIÓN LISTENER >>>
+
+                document.addEventListener('contextmenu', (e) => { e.preventDefault(); if((gameState === GAME_STATES.PLAYING || gameState === GAME_STATES.INVENTORY) && selectedItem) { deselectItem(); } }); // Simplificado
+                window.addEventListener('resize', onWindowResize);
+                if (puzzleSubmitButton) puzzleSubmitButton.addEventListener('click', submitPuzzleModal);
+                if (puzzleInput) puzzleInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') submitPuzzleModal(); });
+                if (puzzleCloseButton) puzzleCloseButton.addEventListener('click', () => { ignoreNextUnlockFlag = true; hidePuzzleModal(true); });
+                if (puzzleOverlayCloseButton) puzzleOverlayCloseButton.addEventListener('click', () => { ignoreNextUnlockFlag = true; hide2DPuzzleOverlay(true); });
+                if (inventoryItemsList) inventoryItemsList.addEventListener('click', handleInventoryClick);
+                if (inventoryCloseButton) inventoryCloseButton.addEventListener('click', () => { ignoreNextUnlockFlag = true; hideInventoryModal(); });
+                if (difficultySelect) difficultySelect.addEventListener('change', updateMenuPuzzleCount);
+                if(resumeButton) resumeButton.addEventListener('click', () => { if (gameState === GAME_STATES.PAUSED) { console.log("Resume button clicked."); if (!controls.isLocked) controls.lock(); } });
+                if(restartButtonPause) restartButtonPause.addEventListener('click', () => { if (gameState === GAME_STATES.PAUSED) { console.log("Restart button clicked."); resetGame(); } });
+
+                console.log("setupEventListeners() DEMO v2.9 finished (v13.3).");
+            }
+
+
+            // --- Window Resize --- (Restaurado)
+            function onWindowResize(){ if(camera&&renderer){camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth,window.innerHeight);} }
+
+            // --- Player Movement --- (Restaurado)
+            function updatePlayer(deltaTime){ if (!controls || !controls.isLocked || gameState !== GAME_STATES.PLAYING) { if (!onGround && gameState !== GAME_STATES.MENU) { playerVelocity.y -= GRAVITY * deltaTime; } if (controls) controls.getObject().position.y += playerVelocity.y * deltaTime; const groundLevel = 0; if (controls && controls.getObject().position.y < groundLevel + PLAYER_HEIGHT) { playerVelocity.y = 0; controls.getObject().position.y = groundLevel + PLAYER_HEIGHT; onGround = true; } else { onGround = false; } if (heldObject && gameState !== GAME_STATES.PLAYING) updateHeldObjectPosition(); return; } playerVelocity.x -= playerVelocity.x * 10.0 * deltaTime; playerVelocity.z -= playerVelocity.z * 10.0 * deltaTime; playerDirection.z = Number(moveForward) - Number(moveBackward); playerDirection.x = Number(moveRight) - Number(moveLeft); playerDirection.normalize(); const currentMoveSpeed = MOVE_SPEED * 10.0; if (moveForward || moveBackward) playerVelocity.z -= playerDirection.z * currentMoveSpeed * deltaTime; if (moveLeft || moveRight) playerVelocity.x -= playerDirection.x * currentMoveSpeed * deltaTime; raycaster.ray.origin.copy(controls.getObject().position); raycaster.ray.origin.y -= (PLAYER_HEIGHT - 0.1); raycaster.ray.direction.set(0, -1, 0); const intersections = raycaster.intersectObjects(collisionObjects, true); const groundIntersection = intersections.find(i => i.object.userData?.isGround || collisionObjects.includes(i.object)); onGround = groundIntersection && groundIntersection.distance < 0.2; if (onGround) { playerVelocity.y = Math.max(0, playerVelocity.y); canJump = true; } else { playerVelocity.y -= GRAVITY * deltaTime; canJump = false; } const deltaX = playerVelocity.x * deltaTime; const deltaY = playerVelocity.y * deltaTime; const deltaZ = playerVelocity.z * deltaTime; controls.moveRight(-deltaX); controls.moveForward(-deltaZ); controls.getObject().position.y += deltaY; const groundLevel = 0; if (controls.getObject().position.y < groundLevel + PLAYER_HEIGHT) { playerVelocity.y = 0; controls.getObject().position.y = groundLevel + PLAYER_HEIGHT; canJump = true; onGround = true; } checkWallCollision(controls.getObject().position, playerVelocity); if (heldObject) updateHeldObjectPosition(); }
+            function checkWallCollision(position, velocity){ const p = position; const r = PLAYER_RADIUS; p.x = Math.max(-ROOM_SIZE.width/2+r, Math.min(ROOM_SIZE.width/2-r, p.x)); p.z = Math.max(-ROOM_SIZE.depth/2+r, Math.min(ROOM_SIZE.depth/2-r, p.z)); return false; }
+
+            // --- Interaction Logic --- (Restaurado)
+            function checkHoverInteraction(t) { if(t-lastHoverCheckTime<HOVER_CHECK_INTERVAL)return; lastHoverCheckTime=t; if(gameState!==GAME_STATES.PLAYING||!controls||!camera||!controls.isLocked){if(hoveredObject){hoveredObject=null; updateTooltip(''); document.body.classList.remove('interactable-hover');} updateTooltip(''); return;} if(heldObject){ interactionRaycaster.setFromCamera({x:0,y:0},camera); const hits=interactionRaycaster.intersectObjects(collisionObjects,true); let hint=`Llevando: ${heldObject.userData?.name||'objeto'}. [E] para soltar.`; let canPlace=false; for(const hit of hits){ if(hit.object!==heldObject && hit.object !== heldObject.parent && !heldObject.children.includes(hit.object) && hit.distance<INTERACTION_DISTANCE*0.8){ const norm=hit.face?.normal.clone()||new THREE.Vector3(0,1,0); if(norm.y>0.7){canPlace=true;break;} } } hint=canPlace?`Soltar ${heldObject.userData?.name||'objeto'} aquí [E]`:`Llevando: ${heldObject.userData?.name||'objeto'}. Busca un lugar [E]`; updateTooltip(hint); document.body.classList.toggle('interactable-hover',canPlace); hoveredObject=null; return; } interactionRaycaster.setFromCamera({x:0,y:0},camera); const hits=interactionRaycaster.intersectObjects(interactableObjects,true); let currentHover=null; let hint=''; let found=false; const firstHit=hits.find(i=>interactableObjects.includes(i.object)||interactableObjects.includes(i.object.parent)); if(firstHit && firstHit.distance<=INTERACTION_DISTANCE){ currentHover=interactableObjects.includes(firstHit.object)?firstHit.object:firstHit.object.parent; const data=currentHover.userData; hint=data.hint||'Interactuar [E]'; if(data.interactable){ if(data.solved&&!data.isPickup&&!data.holdable&&!data.canBeMoved&&!data.canBeLifted){hint=data.hint||"Ya usado"; found=false;} else { found=true; const req=data.requires, hold=data.holdable, pick=data.isPickup; if(hold){hint=`${data.hint||'Recoger'} [E]`;} else if(pick){hint=`${data.hint||`Recoger ${data.itemName}`} [E]`;} else if(selectedItem){if(req===selectedItem){hint=`Usar ${selectedItem} aquí [E]`;} else if(req){hint=`Necesitas ${req}`; found=false;} else {hint=`Usar ${selectedItem} en ${data.name||'objeto'} [E]`;}} else if(req){hint=`Necesitas ${req}`; found=inventory.includes(req); hint+=found?` (Abrir inventario [I])`:` (No lo tienes)`; if(!found)found=false;}}} else {hint=data.hint||''; found=false;} } if(currentHover!==hoveredObject){hoveredObject=currentHover; updateTooltip(hint); document.body.classList.toggle('interactable-hover',found);} else if(hoveredObject&&hint!==tooltip.textContent){updateTooltip(hint); document.body.classList.toggle('interactable-hover',found);} else if(!hoveredObject&&tooltip.textContent!==''){updateTooltip(''); document.body.classList.remove('interactable-hover');} }
+            
+
+
+            // handleInteraction (v12 - Llama a handleBookClick)
+            function handleInteraction() {
+                if (gameState !== GAME_STATES.PLAYING || !controls?.isLocked) return;
+                if (heldObject) { placeHeldObject(); return; }
+
+                if (hoveredObject && hoveredObject.userData?.interactable) {
+                    const obj = hoveredObject;
+                    const data = obj.userData;
+
+                    // Permitir interactuar con libros aunque el puzzle esté resuelto (para ver el hint)
+                    // Permitir interactuar con puerta abierta (por si se añade animación/acción)
+                    if (data.solved && !data.holdable && !data.canBeMoved && !data.canBeLifted && obj.name !== 'airVent' && obj.name !== 'exitDoor' && !obj.name?.startsWith('bookPuzzle_') ) {
+                         if (obj.name !== 'airVent' || !data.revealed) { updateTooltip(data.hint || "Ya usado"); playSound('click_soft'); return; }
+                    }
+
+                    console.log(`Interacting with: ${obj.name || 'Unnamed Object'} (ID: ${data.puzzleId || 'N/A'}, ItemName: ${data.itemName || 'N/A'})`);
+
+                    if (data.holdable) { pickupHoldableObject(obj); }
+                    else if (data.itemName) { pickupItem(obj); }
+                    // <<< LLAMAR A handleBookClick SI ES UN LIBRO DEL PUZZLE >>>
+                    else if (obj.name?.startsWith('bookPuzzle_')) {
+                        handleBookClick(obj);
+                    }
+                    // <<< FIN LLAMADA LIBRO >>>
+                    else if (data.interact) { data.interact(obj, selectedItem); } // Cajón y Rejilla
+                    else if (obj.name === 'exitDoor') { // Puerta
+                        const puzzleDef = activePuzzles.find(p => p.id === 'escapeDoor');
+                        if (puzzleDef?.interact) { puzzleDef.interact(obj, selectedItem); }
+                        else { console.warn(`Puzzle definition for 'escapeDoor' not found!`); updateTooltip("La puerta no responde."); playSound('error_short');}
+                    }
+                    else if (data.puzzleId) { // Otros puzzles
+                        const puzzleDef = activePuzzles.find(p => p.id === data.puzzleId);
+                        if (puzzleDef?.interact) { puzzleDef.interact(obj, selectedItem); }
+                        else { console.warn(`No puzzle interact function for puzzleId: ${data.puzzleId}`); updateTooltip("No parece hacer nada..."); playSound('error_short'); }
+                    }
+                    else if (data.isStaticFurniture || data.canBeMoved || data.canBeLifted) { updateTooltip(data.hint || "Parece parte del escenario."); playSound('click_soft'); }
+                    else { console.log("Object is interactable but has no specific action defined."); updateTooltip("No pasa nada interesante."); playSound('click_soft'); }
+                    return;
+                }
+
+                if (selectedItem) { updateTooltip(`No puedes usar ${selectedItem} aquí.`); playSound('error_short'); return; }
+            }
+			
+			
+			
+            // --- Book Puzzle Logic --- (v13: Swap Correcto)
+            function handleBookClick(clickedBook) {
+                if (bookPuzzleSolved || !clickedBook || !clickedBook.userData?.interactable) return;
+
+                const bookIndex = clickedBook.userData.bookIndex;
+                if (bookIndex === undefined) { console.warn("Clicked book is missing bookIndex!", clickedBook); return; }
+
+                console.log(`Book clicked: index ${bookIndex}`);
+                playSound('click_soft');
+
+                if (firstBookClicked === null) {
+                    // Primer libro clicado
+                    firstBookClicked = clickedBook;
+                    // Efecto visual Selección (opcional - ligero brillo)
+                    firstBookClicked.material.emissive.setHex(firstBookClicked.material.color.getHex());
+                    firstBookClicked.material.emissiveIntensity = 0.2;
+                    updateTooltip(`Seleccionado: Libro ${bookIndex + 1}. Haz clic en otro para intercambiar.`);
+                } else {
+                    // Segundo libro clicado (o clic de nuevo en el primero)
+                    // Quitar efecto visual del primero
+                    firstBookClicked.material.emissiveIntensity = 0;
+
+                    if (firstBookClicked === clickedBook) {
+                        // Clic de nuevo en el mismo libro: deseleccionar
+                        console.log("Deselecting book.");
+                        firstBookClicked = null;
+                        updateTooltip('');
+                    } else {
+                        // Clic en un libro diferente: INTERCAMBIAR COLORES
+                        console.log(`Swapping colors between book ${firstBookClicked.userData.bookIndex + 1} and ${bookIndex + 1}`);
+
+                        // Guarda los colores ANTES de cambiarlos
+                        const firstColorHex = firstBookClicked.material.color.getHex();
+                        const secondColorHex = clickedBook.material.color.getHex();
+
+                        // Asigna los colores intercambiados
+                        firstBookClicked.material.color.setHex(secondColorHex);
+                        clickedBook.material.color.setHex(firstColorHex);
+
+                        // Actualizar emisivo si se usó efecto visual, para que coincida con nuevo color
+                        // firstBookClicked.material.emissive.setHex(secondColorHex); // Opcional
+                        // clickedBook.material.emissive.setHex(firstColorHex); // Opcional
+
+                        firstBookClicked = null; // Resetear selección
+                        playSound('book_slide');
+                        checkBookSequence(); // Comprobar si la secuencia es correcta
+                    }
+                }
+            }
+
+            // --- Book Puzzle Logic --- (v14: checkBookSequence valida y actualiza directamente)
+            function checkBookSequence() {
+                // No hacer nada si ya está resuelto
+                if (bookPuzzleSolved) return;
+
+                const currentSequence = [];
+                const bookMeshes = [];
+                scene.traverse((obj) => {
+                    if (obj.name && obj.name.startsWith('bookPuzzle_')) {
+                        bookMeshes.push(obj);
+                    }
+                });
+                bookMeshes.sort((a, b) => (a.userData.bookIndex || 0) - (b.userData.bookIndex || 0));
+
+                if (bookMeshes.length !== bookSwapCorrectSequence.length) {
+                    console.error("Mismatch between found books and correct sequence length!");
+                    return;
+                }
+
+                let match = true;
+                for (let i = 0; i < bookMeshes.length; i++) {
+                    const currentColorHex = bookMeshes[i].material.color.getHex();
+                    currentSequence.push(currentColorHex);
+                    if (currentColorHex !== bookSwapCorrectSequence[i]) {
+                        match = false;
+                    }
+                }
+                console.log("Current book sequence:", currentSequence.map(c => `#${c.toString(16)}`));
+
+                if (match) {
+                    console.log("Book sequence CORRECT!");
+                    bookPuzzleSolved = true; // Marcar estado interno
+                    playSound('success_chime');
+                    updateTooltip("¡Secuencia de libros correcta!");
+
+                    bookMeshes.forEach(book => {
+                        book.userData.interactable = false;
+                        book.userData.hint = "Libro en posición correcta";
+                        book.material.emissive.setHex(book.material.color.getHex());
+                        book.material.emissiveIntensity = 0.4;
+                    });
+                    firstBookClicked = null;
+
+                    // <<< ACCIÓN DIRECTA AL RESOLVER >>>
+                    puzzlesSolved++; // Incrementar contador global
+                    updateHUD();     // Actualizar UI
+                    console.log(`Puzzle 'bookSwap' solved. Total Solved Now: ${puzzlesSolved}`);
+                    checkWinCondition(); // Comprobar victoria
+                    // <<< FIN ACCIÓN DIRECTA >>>
+
+                    // Ya NO llamamos a onPuzzleSolved('bookSwap');
+
+                } else {
+                    console.log("Book sequence incorrect.");
+                    updateTooltip("Hmm, ese orden no parece correcto...");
+                }
+            }
+			
+
+           
+            function dropSelectedItem() { if (gameState !== GAME_STATES.PLAYING || !selectedItem) return; console.log(`Attempting to drop selected item: ${selectedItem}`); const itemToDrop = selectedItem; const dropOffsetForward = 0.8; const dropOffsetUp = -0.4; const playerPos = controls.getObject().position; const camDir = new THREE.Vector3(); camera.getWorldDirection(camDir); camDir.y = 0; camDir.normalize(); const dropPosBase = playerPos.clone().add(camDir.multiplyScalar(dropOffsetForward)); dropPosBase.y += dropOffsetUp; raycaster.set(dropPosBase.clone().add(new THREE.Vector3(0, PLAYER_HEIGHT, 0)), new THREE.Vector3(0, -1, 0)); raycaster.far = PLAYER_HEIGHT * 1.5; const groundIntersects = raycaster.intersectObjects(collisionObjects, true); let dropY = 0.15; if (groundIntersects.length > 0) { dropY = groundIntersects[0].point.y + 0.15; } const finalDropPos = new THREE.Vector3(dropPosBase.x, dropY, dropPosBase.z); if (removeItemFromInventory(itemToDrop)) { createPickupItem(scene, itemToDrop, `Dropped ${itemToDrop}`, finalDropPos); updateTooltip(`Soltaste: ${itemToDrop}`); playSound('item_drop'); } else { console.error("Failed to remove item from inventory during drop."); updateTooltip("Error al soltar ítem."); playSound('error_short'); } }
+            const HOLD_DISTANCE = 1.0;
+            function pickupHoldableObject(o) { if(gameState!==GAME_STATES.PLAYING||heldObject||!o?.userData?.holdable)return; console.log(`Picking up holdable: ${o.name}`); heldObject=o; playSound('pickup_object'); const i1=interactableObjects.indexOf(heldObject); if(i1>-1)interactableObjects.splice(i1,1); const i2=collisionObjects.indexOf(heldObject); if(i2>-1)collisionObjects.splice(i2,1); heldObject.parent.remove(heldObject); camera.add(heldObject); updateHeldObjectPosition(); document.body.classList.add('holding-object'); document.body.classList.remove('interactable-hover'); hoveredObject=null; updateTooltip(`Llevando: ${heldObject.userData.name||'objeto'}. [E] para soltar.`); }
+            function updateHeldObjectPosition() { if(!heldObject||!camera)return; const fO=HOLD_DISTANCE; const dO=0.15; const rO=0.1; heldObject.position.set(rO,-dO,-fO); heldObject.rotation.set(0,0,0); }
+            function placeHeldObject(forceDrop=false) { if(!heldObject || (gameState!==GAME_STATES.PLAYING && !forceDrop))return; console.log(`Attempting to place/drop: ${heldObject.name}`); playSound('place_object'); let placed=false; const dist=INTERACTION_DISTANCE*0.9; if(!forceDrop && gameState === GAME_STATES.PLAYING){ interactionRaycaster.setFromCamera({x:0,y:0},camera); const hits=interactionRaycaster.intersectObjects(collisionObjects,true); let surf=null; for(const hit of hits){ if(hit.object!==heldObject&&hit.distance<=dist){ const norm=hit.face?.normal.clone()||new THREE.Vector3(0,1,0); if(norm.y>0.7){surf=hit;break;} } } if(surf){ const p=surf.point; const bb=new THREE.Box3().setFromObject(heldObject); const h=bb.max.y-bb.min.y; const pos=p.clone().add(surf.face.normal.multiplyScalar(0.01)); pos.y=p.y+h/2; heldObject.parent.remove(heldObject); scene.add(heldObject); heldObject.position.copy(pos); heldObject.rotation.set(0,0,0); console.log(`Placed ${heldObject.name} at ${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}, ${pos.z.toFixed(2)}`); placed=true; } } if(!placed){ console.log(forceDrop?"Forcing drop.":"No surface, dropping."); const offF=0.5; const offU=-0.2; const pPos=controls.getObject().position; const cDir=new THREE.Vector3(); camera.getWorldDirection(cDir); cDir.y=0; cDir.normalize(); const dPos=pPos.clone().add(cDir.multiplyScalar(offF)); dPos.y+=offU; raycaster.set(dPos.clone().add(new THREE.Vector3(0,PLAYER_HEIGHT*2,0)),new THREE.Vector3(0,-1,0)); raycaster.far=PLAYER_HEIGHT*3; const gHits=raycaster.intersectObjects(collisionObjects,true); const bb=new THREE.Box3().setFromObject(heldObject); const h=bb.max.y-bb.min.y; let gY=0; if(gHits.length>0){gY=gHits[0].point.y;} dPos.y=gY+h/2+0.01; heldObject.parent.remove(heldObject); scene.add(heldObject); heldObject.position.copy(dPos); heldObject.rotation.set(0,0,0); placed=true; } if(placed){ heldObject.visible=true; if(!interactableObjects.includes(heldObject))interactableObjects.push(heldObject); if(!collisionObjects.includes(heldObject))collisionObjects.push(heldObject); if(heldObject.userData.puzzleId==='demo_holdableCube'&&!heldObject.userData.solved){heldObject.userData.solved=true; heldObject.userData.hint="Cubo Azul (movido)"; onPuzzleSolved('demo_holdableCube');} const name=heldObject.userData.name||'objeto'; heldObject=null; document.body.classList.remove('holding-object'); updateTooltip(`Soltaste: ${name}`); if (gameState === GAME_STATES.PLAYING) checkHoverInteraction(performance.now()); } }
+
+            
+           
+            function cleanupPuzzles(s){ console.log("Cleaning up puzzles..."); const oR=[]; s.traverse((c)=>{if(c.userData?.puzzleId||c.userData?.isPickup||c.userData?.holdable){oR.push(c);}}); console.log(`Found ${oR.length} puzzle/pickup/holdable objects to remove.`); oR.forEach(o=>{console.log(` Removing: ${o.name||o.uuid}`); const i1=interactableObjects.indexOf(o); if(i1>-1)interactableObjects.splice(i1,1); const i2=collisionObjects.indexOf(o); if(i2>-1)collisionObjects.splice(i2,1); const pDef=activePuzzles.find(p=>p.id===o.userData?.puzzleId); pDef?.cleanup?.(s); if(o.parent) o.parent.remove(o); o.geometry?.dispose(); if(o.material){let ms=Array.isArray(o.material)?o.material:[o.material]; ms.forEach(m=>{ for (const key in m) { if (m[key] instanceof THREE.Texture) { const texture = m[key]; const ck = Object.keys(canvasTextureCache).find(k => canvasTextureCache[k] === texture); if (ck) { console.log(` Disposing canvas texture: ${ck}`); delete canvasTextureCache[ck]; } texture.dispose(); } } m.dispose(); });} if(heldObject===o)heldObject=null; }); activePuzzles.length = 0; console.log(`Cleanup finished. Interactables: ${interactableObjects.length}`);}
+            function selectPuzzles(){ activePuzzles.length = 0; const countToSelect = puzzlesToSolveCount > 0 ? puzzlesToSolveCount : 3; const available = [...allPuzzles]; for(let i=available.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [available[i],available[j]]=[available[j],available[i]];} for(let i=0;i<Math.min(countToSelect,available.length);i++){ const pD=available[i]; const pI={...pD, isSolved:false, isMarkedSolved:false}; activePuzzles.push(pI);} puzzlesToSolveCount = activePuzzles.length; console.log(`Selected ${activePuzzles.length} puzzles based on difficulty setting.`); }
+            function setupPuzzles(s){ console.log(`Setting up ${activePuzzles.length} puzzles`); activePuzzles.forEach((p)=>{if(p.setup){try{p.setup(s);}catch(e){console.error(`Error setup ${p.id}:`,e);}}}); puzzlesSolved=0; updateHUD(); console.log("Finished setupPuzzles");}
+            
+        //    function checkWinCondition(){ if(puzzlesSolved>=puzzlesToSolveCount){console.log("All puzzles solved!"); playSound('victory_fanfare'); setGameState(GAME_STATES.VICTORY);}}
+			function checkWinCondition(){
+    // Cambiado para que la victoria sea SOLO al abrir la puerta
+    // if(puzzlesSolved>=puzzlesToSolveCount){ // Ya no usamos contador
+    const door = scene.getObjectByName('exitDoor');
+    if (door && door.userData.solved) { // Verificar si la puerta está resuelta
+         console.log("Exit Door opened! VICTORY!");
+         playSound('victory_fanfare');
+         setGameState(GAME_STATES.VICTORY);
+    }
+}
+			
+			
+            function showPuzzleModal(){ if (gameState === GAME_STATES.PLAYING || gameState === GAME_STATES.PAUSED) { setGameState(GAME_STATES.PUZZLE); } }
+            function hidePuzzleModal(manuallyClosed = false){
+				if (gameState === GAME_STATES.PUZZLE) {
+					if(manuallyClosed) playSound('ui_cancel');
+					currentPuzzleRef = null;
+					setGameState(GAME_STATES.PLAYING);
+					// *** AÑADIR ESTO ***
+					if(controls && !controls.isLocked) {
+						console.log("Attempting lock after closing puzzle modal...");
+						controls.lock();
+					}
+					// *** FIN AÑADIDO ***
+				}
+			}
+            function submitPuzzleModal() { if (gameState === GAME_STATES.PUZZLE && currentPuzzleRef?.checkSolution) { currentPuzzleRef.checkSolution(puzzleInput.value); } else { playSound('error_short'); } }
+            function show2DPuzzleOverlay(puzzleId) { if(gameState===GAME_STATES.PLAYING){currentPuzzleRef=activePuzzles.find(p=>p.id===puzzleId); const tE=document.getElementById('puzzleOverlayTitle'); const dE=document.getElementById('puzzleOverlayDescription'); if(tE)tE.textContent=currentPuzzleRef?.name||'Puzzle 2D'; if(dE)dE.textContent=currentPuzzleRef?.description||'Resuelve.'; setGameState(GAME_STATES.PUZZLE_2D);}}
+            function hide2DPuzzleOverlay(manuallyClosed = false) {
+				if(gameState===GAME_STATES.PUZZLE_2D){
+					if(manuallyClosed)playSound('ui_cancel');
+					currentPuzzleRef=null;
+					setGameState(GAME_STATES.PLAYING);
+					// *** AÑADIR ESTO ***
+					if(controls && !controls.isLocked) {
+						console.log("Attempting lock after closing 2D puzzle overlay...");
+						controls.lock();
+					}
+					// *** FIN AÑADIDO ***
+				}
+			}
+
+            // --- Inventory System --- (Restaurado)
+            function createPickupItem(s, iName, iDesc, pos, col=0xffff00){ if(!s)return; console.log(`Creating pickup: ${iName}`); const g=new THREE.SphereGeometry(0.12,16,8); const m=new THREE.MeshStandardMaterial({color:col, emissive:col, emissiveIntensity:0.6, metalness:0.1, roughness:0.4}); const iM=new THREE.Mesh(g,m); iM.position.copy(pos); iM.name=`${iName}_pickup`; iM.userData={isPickup:true, interactable:true, itemName:iName, itemDescription:iDesc, hint:`Recoger ${iName} [E]`}; iM.castShadow=true; s.add(iM); if(!interactableObjects.includes(iM))interactableObjects.push(iM); return iM; }
+			
+			
+            // --- Inventory System --- (Modificado)
+            // ... (otras funciones del inventario como createPickupItem, etc.) ...
+
+            function pickupItem(itemMesh){
+                // <<< CORREGIDO: Eliminada la comprobación 'isPickup' >>>
+                if(!scene || !itemMesh?.userData?.itemName) {
+                    // Ahora solo verifica si la escena existe y si el objeto tiene un itemName.
+                    console.warn("pickupItem called with invalid mesh or missing itemName:", itemMesh);
+                    return;
+                }
+                // <<< FIN CORRECCIÓN >>>
+
+                const iN = itemMesh.userData.itemName; // Obtener nombre del item
+                console.log(`Picking up ${iN}`); // Log que ahora debería aparecer
+
+                if(!inventory.includes(iN)){ // Si no está ya en el inventario
+                    inventory.push(iN); // Añadir al array de inventario
+                    updateInventoryUI(); // Actualizar la UI del inventario
+                    updateTooltip(`Recogido: ${iN}`); // Mostrar mensaje al jugador
+                    playSound('pickup_item'); // Reproducir sonido
+
+                    // Eliminar el objeto de las listas de interacción
+                    const i1 = interactableObjects.indexOf(itemMesh);
+                    if(i1 > -1) interactableObjects.splice(i1, 1);
+
+                    // Eliminar el objeto de la escena 3D
+                    itemMesh.removeFromParent();
+                    // Liberar memoria de geometría y material (importante)
+                    itemMesh.geometry?.dispose();
+                    itemMesh.material?.dispose();
+
+                    // Limpiar el hover si estábamos apuntando al objeto recogido
+                    if(hoveredObject === itemMesh){
+                        hoveredObject = null;
+                        document.body.classList.remove('interactable-hover');
+                    }
+                    console.log(`${iN} added to inventory and removed from scene.`);
+                } else { // Si ya teníamos ese item
+                    updateTooltip(`Ya tienes ${iN}.`);
+                    playSound('error_short');
+                }
+            }
+
+            // ... (resto de funciones del inventario: addItemToInventory, removeItemFromInventory, etc.) ...
+			
+			
+			
+            function addItemToInventory(itemName){ if(!inventory.includes(itemName)){ inventory.push(itemName); updateInventoryUI(); console.log(`Item added directly: ${itemName}`); return true; } return false; }
+            function removeItemFromInventory(itemName){ const index=inventory.indexOf(itemName); if(index>-1){ const removed=inventory.splice(index,1)[0]; if(selectedItem===itemName){ deselectItem(false); } updateInventoryUI(); console.log(`Removed ${removed}`); return true; } return false; }
+            function showInventoryModal() { if (gameState === GAME_STATES.PLAYING || gameState === GAME_STATES.PAUSED) { console.log("Showing inventory modal."); setGameState(GAME_STATES.INVENTORY); } }
+            function hideInventoryModal() {
+				if (gameState === GAME_STATES.INVENTORY) {
+					console.log("Hiding inventory modal.");
+					playSound('ui_cancel');
+					setGameState(GAME_STATES.PLAYING);
+					// *** AÑADIR ESTO ***
+					if(controls && !controls.isLocked) {
+						console.log("Attempting lock after closing inventory...");
+						controls.lock();
+					}
+					// *** FIN AÑADIDO ***
+				}
+			}
+            function updateInventoryUI(){ if (!inventoryItemsList) return; inventoryItemsList.innerHTML = ''; inventory.forEach(item => { const li = document.createElement('li'); li.textContent = item; li.dataset.itemName = item; if (item === selectedItem) li.classList.add('selected'); inventoryItemsList.appendChild(li); }); }
+            function handleInventoryClick(e){ if (gameState === GAME_STATES.INVENTORY && e.target.tagName === 'LI') { const iN=e.target.dataset.itemName; if (selectedItem===iN) deselectItem(); else selectItem(iN); } }
+            function selectItem(itemName){ if(inventory.includes(itemName)){ if(selectedItem && selectedItem !== itemName) deselectItem(false); selectedItem=itemName; updateInventoryUI(); document.body.classList.toggle('item-selected', gameState === GAME_STATES.PLAYING || gameState === GAME_STATES.PAUSED); console.log(`Selected: ${itemName}`); playSound('inventory_select'); if (gameState === GAME_STATES.PLAYING) checkHoverInteraction(performance.now()); } }
+            function deselectItem(playSoundEffect = true){ if(selectedItem){ console.log(`Deselected: ${selectedItem}`); const deselected = selectedItem; selectedItem=null; updateInventoryUI(); document.body.classList.remove('item-selected'); if (playSoundEffect) playSound('inventory_deselect'); if (gameState === GAME_STATES.PLAYING) checkHoverInteraction(performance.now()); } }
+
+            // --- UI & HUD --- (Restaurado)
+            function updatePuzzlesToSolveCountFromSelector() { if (difficultySelect) { const selectedCount = parseInt(difficultySelect.value, 10); if (!isNaN(selectedCount) && selectedCount > 0) { puzzlesToSolveCount = selectedCount; console.log(`Difficulty set: ${puzzlesToSolveCount} puzzles.`); } else { puzzlesToSolveCount = 3; console.warn(`Invalid difficulty value selected, defaulting to ${puzzlesToSolveCount}.`); } } else { puzzlesToSolveCount = 3; console.warn(`Difficulty selector not found, defaulting to ${puzzlesToSolveCount}.`); } }
+            function updateMenuPuzzleCount() { updatePuzzlesToSolveCountFromSelector(); if (menuPuzzleCountDisplay) { menuPuzzleCountDisplay.textContent = puzzlesToSolveCount; } }
+            
+			
+			function updateHUD(){
+    if(!puzzlesSolvedText || !objectiveText) return;
+    objectiveText.textContent = `Objetivo: Encontrar la Llave Maestra y Escapar`;
+    puzzlesSolvedText.textContent = `Puzzles Resueltos: ${puzzlesSolved}`; // Sin el total
+    if(gameState === GAME_STATES.PAUSED && pausePuzzlesCount) {
+         pausePuzzlesCount.textContent = `${puzzlesSolved}`; // Sin el total
+    }
+ }
+			
+			
+            function updateTooltip(text){ if(!tooltip)return; const trimmedText = text ? text.trim() : ''; const show = trimmedText !== '' && (gameState === GAME_STATES.PLAYING && controls?.isLocked); tooltip.textContent=trimmedText; tooltip.style.display = show ? 'block':'none'; } // Added controls.isLocked check
+
+            // --- Reset --- (Restaurado)
+            window.resetGame = function(){ console.log("Resetting DEMO v2.9 by reloading page..."); if(animationFrameId) cancelAnimationFrame(animationFrameId); location.reload(); }
+
+            // --- Animation Loop --- (Restaurado)
+            function animate(){
+                animationFrameId = requestAnimationFrame(animate);
+                if (!clock || !renderer || !scene || !camera ) { console.error("Animation loop cancelled - core missing."); cancelAnimationFrame(animationFrameId); return;} // Removed controls check here, less critical
+                const delta = Math.min(0.05, clock.getDelta()); // Use Math.min for stability
+                const currentT = performance.now();
+
+                // Update player movement regardless of lock state if controls exist
+                if (controls) {
+                  updatePlayer(delta);
+                }
+
+                // Check interactions only if playing and locked
+                if (gameState === GAME_STATES.PLAYING && controls?.isLocked) {
+                  checkHoverInteraction(currentT);
+                } else if (gameState !== GAME_STATES.PLAYING) { // Clear hover/tooltip if not playing
+                  if (hoveredObject) { hoveredObject = null; document.body.classList.remove('interactable-hover'); }
+                  updateTooltip('');
+                }
+
+                // Render the scene
+                try {
+                    renderer.render(scene, camera);
+                }
+                catch(e) {
+                    console.error("Render error:", e);
+                    cancelAnimationFrame(animationFrameId);
+                    blocker.style.display='flex';
+                    instructions.innerHTML=`<h1>Render Error</h1><p>Check console (F12).</p><p>${e.message}</p>`;
+                }
+            }
+
+            // --- Start Initialization --- (Restaurado)
+            try {
+                init();
+            } catch(e) {
+                console.error("FATAL DEMO INIT ERROR:", e);
+                if(blocker) blocker.style.display='flex';
+                if(instructions){ instructions.style.display='block'; instructions.innerHTML=`<h1>Init Error</h1><p>Check console (F12).</p><p>${e.message}</p>`; }
+                if(animationFrameId) cancelAnimationFrame(animationFrameId);
+            }
+
+        } // Cierre del bloque else de gameInitialized
+        // ========= END OF SCRIPT CONTENT ==========
+    </script>
+</body>
+</html>
